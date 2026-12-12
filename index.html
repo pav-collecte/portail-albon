@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E8B000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mairie">
+<!-- Le code d'accès est lu après « # » (jamais envoyé au serveur qui héberge le site). -->
+<meta name="pav-code-fragment" content="1">
+<link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Mairie</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:root { --bg: #F4F1EA; --surface: #FFFFFF; --ink: #17241D; --muted: #4A5A50; --line: #E6E1D6;
+  --brand: #1F3A2E; --cadre: #E8B000; --pastille: #DCE8E0; --font: "Public Sans", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font); min-height: 100vh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+.page { max-width: 34rem; margin: 0 auto; }
+/* En-tête */
+.tete { background: var(--brand); color: #fff; padding: calc(24px + env(safe-area-inset-top, 0px)) 20px 20px; border-bottom: 6px solid var(--cadre); }
+.tete-l { display: flex; align-items: center; gap: 14px; }
+.tete img { width: 56px; height: 56px; border-radius: 14px; background: #fff; object-fit: contain; padding: 4px; flex: none; }
+.tete small { font-size: 13px; opacity: .85; display: block; }
+.tete h1 { margin: 0; font-size: 26px; line-height: 1.05; font-weight: 800; }
+.tete p { margin: 18px 0 0; font-size: 15px; opacity: .92; }
+.demo { background: var(--cadre); color: var(--ink); font-size: 13px; font-weight: 600; text-align: center; padding: 6px 12px; }
+main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+/* Cartes à lignes (nouvelles, dates) */
+.carte { background: var(--surface); border-radius: 18px; padding: 12px 16px 4px; box-shadow: 0 1px 2px rgba(0,0,0,.08); display: flex; flex-direction: column; color: var(--ink); }
+.carte-titre { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
+.ligne { min-height: 44px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.ligne-txt { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ligne-date { font-size: 13px; color: var(--muted); flex: none; }
+.ligne-quand { width: 92px; flex: none; display: flex; flex-direction: column; line-height: 1.15; font-size: 13px; }
+.ligne-quand b { color: var(--brand); } .ligne-quand span { color: var(--muted); }
+/* Tuiles */
+.grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tuile { background: var(--surface); border-radius: 18px; padding: 16px; min-height: 108px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.tuile:focus-visible, .tuile-outil:focus-visible, .porte-btn:focus-visible, .btn-qr:focus-visible { outline: 3px solid var(--cadre); outline-offset: 2px; }
+.pastille { width: 44px; height: 44px; border-radius: 12px; background: var(--pastille); color: var(--brand); display: flex; align-items: center; justify-content: center; flex: none; }
+.tuile.accent .pastille { background: var(--cadre); }
+.tuile-txt { font-size: 16px; font-weight: 700; line-height: 1.2; }
+/* Espace équipe */
+.porte { background: var(--brand); color: #fff; border-radius: 18px; }
+.porte-btn { appearance: none; border: 0; background: none; color: inherit; width: 100%; text-align: left; padding: 16px 18px; display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.porte .pastille { background: rgba(255,255,255,.14); color: var(--cadre); }
+.porte-btn b { display: block; font-size: 16px; } .porte-btn small { font-size: 13px; opacity: .85; }
+.porte-btn .chevron { margin-left: auto; display: flex; }
+.porte form { padding: 0 18px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.porte label { width: 100%; font-size: 13px; opacity: .9; }
+.porte input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; color: var(--ink); text-transform: uppercase; letter-spacing: .05em; }
+.porte form button { min-height: 44px; border-radius: 12px; border: 0; padding: 0 16px; background: var(--cadre); color: var(--ink); font-weight: 700; cursor: pointer; }
+.porte [data-msg] { width: 100%; margin: 0; font-size: 13px; min-height: 1em; }
+.outils { background: var(--brand); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; color: #fff; }
+.outils-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.outils-tete h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.lien-clair { appearance: none; border: 0; background: none; color: var(--cadre); font-size: 13px; font-weight: 600; min-height: 44px; cursor: pointer; }
+.grille-outils { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tuile-outil { background: var(--cadre); color: var(--ink); border-radius: 16px; padding: 12px 10px; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; line-height: 1.15; }
+.pastille.sombre { width: 38px; height: 38px; border-radius: 10px; background: var(--brand); color: var(--cadre); }
+.petit { font-size: 13px; margin: 0; } .clair { color: #fff; opacity: .9; }
+/* Faire connaître */
+.btn-qr { appearance: none; background: var(--surface); border: 2px solid var(--brand); color: var(--brand); border-radius: 18px; min-height: 52px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.btn-qr .ico { display: flex; }
+.voile { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+.feuille { background: var(--surface); color: var(--ink); width: 100%; max-width: 34rem; border-radius: 18px 18px 0 0; padding: 18px 20px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
+.feuille h2 { margin: 0; font-size: 18px; }
+.btn { appearance: none; border: 1px solid #CFD4CD; background: #fff; border-radius: 12px; min-height: 44px; padding: 8px 12px; font-weight: 600; font-size: .92rem; cursor: pointer; text-align: left; }
+.pied { font-size: 12px; color: var(--muted); text-align: center; padding: 0 20px 24px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="tete">
+    <div class="tete-l">
+      <img id="logo" alt="" hidden>
+      <div><small>Bienvenue sur l'appli de la</small><h1 id="titre">Mairie</h1></div>
+    </div>
+    <p id="accroche">Tous les services de la commune, au même endroit.</p>
+  </header>
+  <div class="demo" id="demo" hidden>Démonstration : données d'exemple. Codes DEMO-ELU ou DEMO-AGENT.</div>
+  <main>
+    <section class="carte" id="nouvelles" aria-label="Dernières nouvelles" hidden></section>
+    <nav class="grille" id="tuiles" aria-label="Services"></nav>
+    <section class="outils" id="outils" aria-label="Mes outils" hidden></section>
+    <section class="porte" id="porte">
+      <button type="button" class="porte-btn" data-ouvrir>
+        <span class="pastille"></span>
+        <span><b>Espace équipe</b><small>Agents, élus, gestionnaire : saisir mon code</small></span>
+        <span class="chevron"></span>
+      </button>
+      <form hidden>
+        <label for="code">Votre code d'accès (reçu de la mairie)</label>
+        <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <button type="submit">Entrer</button>
+        <p data-msg aria-live="polite"></p>
+      </form>
+    </section>
+    <button type="button" class="btn-qr" id="btn-qr"><span class="ico"></span>Faire connaître l'appli (QR code)</button>
+  </main>
+  <p class="pied">Appli de la commune · sans compte, sans publicité</p>
+</div>
+<div class="voile" id="partage" hidden role="dialog" aria-modal="true" aria-label="Faire connaître l'appli">
+  <div class="feuille">
+    <h2>Faire connaître l'appli</h2>
+    <div data-zone></div>
+    <p class="petit" data-msg aria-live="polite"></p>
+    <button type="button" class="btn" data-fermer>Fermer</button>
+  </div>
+</div>
+<script type="module" src="portail.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+/* Portail unique de la commune : une seule icône pour les habitants, les élus et l'équipe.
+ * Accueil (pour tous) : Dernières nouvelles + tuiles habitants + Espace équipe + Faire connaître l'appli.
+ * Après le code : le même accueil + « Mes outils » (equipe.js).
+ * Les applis existantes (Collecte, Agenda, Salles) ne changent pas : les tuiles les ouvrent. */
+import { ICONES, habitantsVisibles, lienSur } from "./tuiles.js";
+import * as serveur from "./serveur.js";
+import * as nouvelles from "./nouvelles.js";
+import * as equipe from "./equipe.js";
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = s => document.querySelector(s);
+const nomMairie = nom => nom ? "Mairie " + (/^[aeiouyhéèêâîô]/i.test(nom) ? "d'" : "de ") + nom : "Mairie";
+const couleur = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "";
+
+async function demarrer() {
+  let conf = {};
+  try { conf = await fetch("config.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}); } catch { conf = {}; }
+  const demo = /demo/i.test(location.search + location.hash) || conf.demo === true || !(conf.portail && conf.portail.endpoint);
+  serveur.regler(conf, demo);
+  equipe.regler(conf);
+
+  // Raccourci d'appui long (manifest « shortcuts ») : ./?ouvrir=<tuile> → la page de la tuile.
+  const ouvrir = new URLSearchParams(location.search).get("ouvrir");
+  if (ouvrir && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(conf.habitants[ouvrir]); return; }
+
+  // Apparence de la commune
+  const p = conf.portail || {}, nom = (conf.commune && conf.commune.nom) || "";
+  if (couleur(p.couleur)) document.documentElement.style.setProperty("--brand", p.couleur);
+  if (couleur(p.couleur_cadre)) document.documentElement.style.setProperty("--cadre", p.couleur_cadre);
+  const titre = p.titre || nomMairie(nom);
+  document.title = titre; $("#titre").textContent = titre;
+  if (p.accroche) $("#accroche").textContent = p.accroche;
+  const logo = conf.commune && conf.commune.logo;
+  if (logo && /^(https:\/\/|\.\/|[\w-]+\.(png|jpe?g|svg|webp)$)/i.test(logo)) { const im = $("#logo"); im.src = logo; im.alt = "Logo " + nomMairie(nom); im.hidden = false; }
+  $("#demo").hidden = !demo;
+
+  // Tuiles habitants
+  $("#tuiles").innerHTML = habitantsVisibles(conf).map(t =>
+    `<a class="tuile${t.accent ? " accent" : ""}" href="${esc(conf.habitants[t.id])}"${/^https:/.test(conf.habitants[t.id]) ? ' target="_blank" rel="noopener"' : ""}>`
+    + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${esc(t.titre)}</span></a>`).join("");
+
+  // Dernières nouvelles (masqué sans source)
+  nouvelles.afficher($("#nouvelles"), await nouvelles.lire(conf, demo));
+
+  // Espace équipe
+  $("#porte .pastille").innerHTML = ICONES.cadenas; $("#porte .chevron").innerHTML = ICONES.fleche;
+  equipe.codeAdresse();
+  equipe.brancherPorte($("#porte"), $("#outils"));
+  equipe.afficher($("#outils"), $("#porte"));
+
+  // Faire connaître l'appli
+  $("#btn-qr .ico").innerHTML = ICONES.qr;
+  $("#btn-qr").onclick = () => import("./partage.js").then(m => m.ouvrir(conf));
+  $("#partage [data-fermer]").onclick = () => { $("#partage").hidden = true; };
+
+  if ("serviceWorker" in navigator && !demo) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+demarrer();

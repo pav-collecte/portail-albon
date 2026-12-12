@@ -1,0 +1,23 @@
+{
+  "commune": { "id": "albon", "nom": "Albon", "logo": "logo.png" },
+  "portail": {
+    "titre": "Mairie d'Albon",
+    "accroche": "Tous les services de la commune, au même endroit.",
+    "couleur": "#1F3A2E",
+    "couleur_cadre": "#E8B000",
+    "adresse": "https://pav-collecte.github.io/portail-albon/",
+    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-portail"
+  },
+  "habitants": {
+    "salles": "https://salles.mairie-albon.fr/demande.html",
+    "meteo": "https://collecte.mairie-albon.fr/meteo/",
+    "question": "https://mairie-albon.fr/",
+    "site": "https://mairie-albon.fr/"
+  },
+  "outils": {
+    "collecte": "https://collecte.mairie-albon.fr/",
+    "agenda": "https://agenda.mairie-albon.fr/",
+    "salles": "https://salles.mairie-albon.fr/"
+  },
+  "nouvelles": { "actif": false }
+}

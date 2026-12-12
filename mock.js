@@ -1,0 +1,30 @@
+/* Données de démonstration (adresse avec « demo », ou aucun serveur configuré). Rien n'est envoyé.
+ * Codes : DEMO-ELU (Collecte, Agenda, Salles), DEMO-AGENT (Collecte seulement). */
+const PERSONNES = {
+  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles"] },
+  "DEMO-AGENT": { nom: "Paul", role: "agent", droits: ["collecte"] },
+};
+const p2 = n => String(n).padStart(2, "0");
+/* Date « naïve » (heure de la mairie, sans fuseau), comme le serveur : AAAA-MM-JJTHH:MM. */
+const jour = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + "T18:30"; };
+
+export const NOUVELLES = {
+  maj: new Date().toISOString(),
+  source: "démonstration",
+  articles: [
+    { titre: "Marché de Noël sur la place samedi", lien: "https://mairie-albon.fr/", date: jour(-2) },
+    { titre: "Travaux route de Saint-Rambert", lien: "https://mairie-albon.fr/", date: jour(-4) },
+    { titre: "Compte rendu du conseil municipal", lien: "https://mairie-albon.fr/", date: jour(-6) },
+  ],
+};
+
+export async function repondre({ action, code }) {
+  await new Promise(ok => setTimeout(ok, 250));
+  const p = PERSONNES[String(code || "").trim().toUpperCase()];
+  if (action === "portail_entrer" || action === "portail_dates") {
+    if (!p) return { ok: false, message: "Code inconnu. Vérifiez-le ou demandez-le à la mairie." };
+    const dates = p.droits.includes("agenda") ? [{ debut: jour(3), titre: "Conseil municipal" }, { debut: jour(5).slice(0, 10), journee: true, titre: "Journée citoyenne" }, { debut: jour(8), titre: "Arbre de Noël de l'école" }] : [];
+    return Object.assign({ ok: true, dates }, p);
+  }
+  return { ok: false, message: "Action inconnue : " + action };
+}
