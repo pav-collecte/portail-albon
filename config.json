@@ -33,6 +33,7 @@
     "page": "https://mairie-albon.fr/"
   },
   "modules": [
+    "alertes",
     "salles",
     "actualites",
     "meteo",
