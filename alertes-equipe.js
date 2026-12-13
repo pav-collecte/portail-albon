@@ -34,6 +34,8 @@ export function ouvrir(code, reseaux) {
   FEN.onclick = e => { if (e.target === FEN) fermer(); };
   document.addEventListener("keydown", touche);
   FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
+  // Droits relus à chaque ouverture : une commune qui vient de régler ses réseaux voit la case sans redémarrer l'appli.
+  appel("portail_entrer", { code }).then(p => { if (p && p.droits) RESEAUX = p.droits.includes("alertes_reseaux"); }).catch(() => {});
   liste();
 }
 
