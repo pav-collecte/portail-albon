@@ -29,6 +29,7 @@ export const ICONES = {
 /* Côté habitants : visibles par tous, dans cet ordre. « accent » = tuile mise en avant (couleur du pourtour). */
 export const HABITANTS = [
   { id: "salles", titre: "Réserver une salle communale", icone: "salles", accent: true },
+  { id: "actualites", titre: "Actualités", icone: "actualites" },
   { id: "meteo", titre: "Météo des points de tri", icone: "meteo" },
   { id: "question", titre: "Poser une question à la mairie", icone: "question" },
   { id: "site", titre: "Site de la mairie", icone: "site" },
@@ -44,7 +45,7 @@ export const OUTILS = [
 ];
 
 /* Tuiles habitants visibles pour cette commune (« question » : aussi avec un chatbot réglé, voir chat.js). */
-/* Actualités : pas de tuile (redondant avec le bandeau, décision de sixtine du 13/12) ; bandeau « Dernières nouvelles » + « Toutes les actualités ». */
+/* « actualites » : seulement si la commune a une source d'actualités et des articles (nbActus). */
 /* Modules de la commune (config.json → modules, réglés dans la console) : absent = tous ; sinon seuls ceux de la liste. */
 export const moduleActif = (conf, id) => !(conf && Array.isArray(conf.modules)) || conf.modules.includes(id);
 export const habitantsVisibles = (conf, nbActus) => HABITANTS.filter(t => moduleActif(conf, t.id)).filter(t => t.id === "actualites" ? !!(conf && conf.nouvelles && conf.nouvelles.actif && nbActus)

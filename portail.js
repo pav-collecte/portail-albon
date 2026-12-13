@@ -53,7 +53,8 @@ async function demarrer() {
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}</span></a>`).join("");
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
   if (ta) ta.onclick = e => { e.preventDefault(); voirActus(); };
-  nouvelles.afficher($("#nouvelles"), moduleActif(conf, "actualites") ? actus : [], voirActus);
+  // Pas de bandeau « Dernières nouvelles » en tête (décision de sixtine du 13/12) : seulement la tuile Actualités, qui ouvre la liste.
+  nouvelles.afficher($("#nouvelles"), [], voirActus);
   if (ouvrir === "actualites" && actus.length) voirActus();
 
   // Poser une question : chatbot de la mairie dans le portail (si réglé), sinon le lien de la tuile.
