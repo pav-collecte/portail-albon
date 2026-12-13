@@ -1,0 +1,14 @@
+{
+  "maj": "2026-12-13T20:36:02.270Z",
+  "alertes": [
+    {
+      "id": "site-138",
+      "source": "mairie",
+      "niveau": "info",
+      "titre": "Arrêté municipal : travaux au centre du village",
+      "resume": "La route Epaône est temporairement fermée en raison de travaux de démolition au centre du village. Une déviation est mise en place.",
+      "lien": "https://www.mairie-albon.fr/arrete-municipal-travaux-au-centre-du-village/",
+      "date": "2026-03-18T09:00:00"
+    }
+  ]
+}
