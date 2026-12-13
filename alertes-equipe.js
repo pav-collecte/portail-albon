@@ -15,6 +15,11 @@ const TYPES = [
   ["neige", "Neige, verglas", "jaune", "Neige et verglas sur les routes", "Limitez vos déplacements et équipez votre véhicule. Pensez à dégager le trottoir devant chez vous."],
   ["eau", "Eau potable", "orange", "Coupure d'eau", "Une coupure d'eau est prévue. Faites une réserve d'eau avant la coupure."],
   ["route", "Route fermée", "info", "Route fermée", "La circulation est interdite. Une déviation est mise en place."],
+  // Consignes de sécurité civile (réflexes officiels « mise à l'abri ») : à adapter avant de publier.
+  ["industriel", "Accident industriel", "rouge", "Accident industriel : mettez-vous à l'abri",
+    "Rentrez dans le bâtiment le plus proche et restez-y. Fermez portes et fenêtres, arrêtez ventilation et climatisation.\n\nN'allez pas chercher les enfants à l'école : les enseignants s'occupent d'eux. Ne téléphonez qu'en cas d'urgence, pour laisser les lignes aux secours. Ne fumez pas, pas de flamme.\n\nÉcoutez la radio (ici, ex-France Bleu) et suivez les consignes des autorités. Ne sortez qu'à la fin de l'alerte."],
+  ["guerre", "Guerre, bombardement", "rouge", "Alerte : mettez-vous à l'abri immédiatement",
+    "Rejoignez sans attendre un abri : sous-sol, ou pièce intérieure sans fenêtre au centre du bâtiment. Éloignez-vous des fenêtres.\n\nRestez à l'abri jusqu'à la fin de l'alerte. N'allez pas chercher les enfants à l'école. Ne téléphonez qu'en cas d'urgence.\n\nSuivez les consignes des autorités (radio, FR-Alert sur votre téléphone, site de la mairie)."],
   ["autre", "Autre", "", "", ""],
 ];
 const p2 = n => String(n).padStart(2, "0");
