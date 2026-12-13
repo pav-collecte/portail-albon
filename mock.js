@@ -19,6 +19,17 @@ export const NOUVELLES = {
     { titre: "Les Belles Histoires de Noël à la bibliothèque", lien: "https://mairie-albon.fr/", date: jour(-20), resume: "Une séance de lecture pour les enfants dès 4 ans." },
   ],
 };
+const jourJ = n => { const d = new Date(Date.now() + n * 86400000); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+export const AVENIR = {
+  maj: new Date().toISOString(),
+  source: "démonstration",
+  evenements: [
+    { titre: "Marché de Noël", debut: jourJ(3) + "T10:00", fin: jourJ(3) + "T18:00", lieu: "Place de la mairie", resume: "Artisans, chocolat chaud et visite du Père Noël.", lien: "https://mairie-albon.fr/" },
+    { titre: "Concert de Noël à l'église", debut: jourJ(6) + "T20:00", lieu: "Église", lien: "" },
+    { titre: "Vœux du maire", debut: jourJ(25) + "T18:30", lieu: "Salle des fêtes", resume: "Toute la population est invitée.", lien: "https://mairie-albon.fr/" },
+    { titre: "Classes en 7", debut: jourJ(160), fin: jourJ(160), lieu: "Salle des fêtes", lien: "https://mairie-albon.fr/" },
+  ],
+};
 
 export async function repondre({ action, code }) {
   await new Promise(ok => setTimeout(ok, 250));

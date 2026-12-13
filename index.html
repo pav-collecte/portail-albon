@@ -89,6 +89,14 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .actu-txt small { font-size: 12px; color: var(--muted); }
 .actu-txt b { font-size: 15px; line-height: 1.25; }
 .actu-txt span { font-size: 13px; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.actus-onglets { display: flex; gap: 6px; padding: 8px 12px 0; background: var(--bg); }
+.actus-onglets button { flex: 1; border: 0; border-radius: 999px; padding: 9px 10px; font: 700 14px/1 inherit; font-family: inherit; background: var(--surface); color: var(--muted); box-shadow: 0 1px 2px rgba(0,0,0,.08); cursor: pointer; }
+.actus-onglets button[aria-selected="true"] { background: var(--brand); color: #fff; }
+.actus-onglets .nb { display: inline-block; min-width: 1.4em; margin-left: 4px; padding: 2px 5px; border-radius: 999px; background: rgba(0,0,0,.12); font-size: 12px; }
+.actu.ev { align-items: center; color: inherit; }
+.ev-date { flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 0; border-radius: 12px; background: var(--brand); color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+.ev-date b { font-size: 22px; line-height: 1; }
+.actu.ev img { width: 64px; height: 64px; margin-left: auto; }
 .actu-site { text-align: center; font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: underline; padding: 8px 0 4px; }
 .suivre { padding-bottom: 14px; }
 .suivre-liens { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -200,6 +208,7 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
 <div class="voile" id="actus" hidden role="dialog" aria-modal="true" aria-label="Actualités de la commune">
   <div class="feuille chat">
     <div class="chat-tete"><h2>Actualités</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
+    <div class="actus-onglets" data-onglets role="tablist" hidden></div>
     <div class="actus-liste" data-liste></div>
   </div>
 </div>

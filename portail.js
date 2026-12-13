@@ -45,17 +45,17 @@ async function demarrer() {
     return esc(t.titre);
   };
   // Actualités de la commune (nouvelles.json, écrit par n8n) : bandeau des 3 derniers titres + tuile « Actualités ».
-  const actus = await nouvelles.lire(conf, demo);
-  const voirActus = () => nouvelles.ouvrirListe(actus, conf.nouvelles && conf.nouvelles.page || (conf.habitants && conf.habitants.site));
+  const actus = await nouvelles.lire(conf, demo), avenir = await nouvelles.lireAvenir(conf, demo);
+  const voirActus = onglet => nouvelles.ouvrirListe(actus, conf.nouvelles && conf.nouvelles.page || (conf.habitants && conf.habitants.site), avenir, onglet);
   const lienTuile = t => t.id === "actualites" ? "#actualites" : conf.habitants[t.id];
-  $("#tuiles").innerHTML = habitantsVisibles(conf, actus.length).map(t =>
+  $("#tuiles").innerHTML = habitantsVisibles(conf, actus.length + avenir.length).map(t =>
     `<a class="tuile${t.accent ? " accent" : ""}" data-id="${t.id}" href="${esc(lienTuile(t))}"${/^https:/.test(lienTuile(t)) ? ' target="_blank" rel="noopener"' : ""}>`
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}</span></a>`).join("");
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
   if (ta) ta.onclick = e => { e.preventDefault(); voirActus(); };
   // Pas de bandeau « Dernières nouvelles » en tête (décision de sixtine du 13/12) : seulement la tuile Actualités, qui ouvre la liste.
   nouvelles.afficher($("#nouvelles"), [], voirActus);
-  if (ouvrir === "actualites" && actus.length) voirActus();
+  if ((ouvrir === "actualites" || ouvrir === "avenir") && actus.length + avenir.length) voirActus(ouvrir);
 
   // Poser une question : chatbot de la mairie dans le portail (si réglé), sinon le lien de la tuile.
   const tq = document.querySelector('#tuiles a[data-id="question"]');
