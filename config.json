@@ -1,5 +1,9 @@
 {
-  "commune": { "id": "albon", "nom": "Albon", "logo": "logo.png" },
+  "commune": {
+    "id": "albon",
+    "nom": "Albon",
+    "logo": "logo.png"
+  },
   "portail": {
     "titre": "Mairie d'Albon",
     "accroche": "Tous les services de la commune, au même endroit.",
@@ -19,5 +23,12 @@
     "agenda": "https://agenda.mairie-albon.fr/",
     "salles": "https://salles.mairie-albon.fr/"
   },
-  "nouvelles": { "actif": false }
+  "chatbot": {
+    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/chatbot-mairie",
+    "mentions": "https://mairie-albon.fr/?page_id=57",
+    "accueil": ""
+  },
+  "nouvelles": {
+    "actif": false
+  }
 }

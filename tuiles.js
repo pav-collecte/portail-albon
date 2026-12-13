@@ -35,8 +35,8 @@ export const OUTILS = [
   { id: "salles", titre: "Gestion des salles", icone: "gestion" },
 ];
 
-/* Tuiles habitants visibles pour cette commune. */
-export const habitantsVisibles = conf => HABITANTS.filter(t => lienSur(conf && conf.habitants && conf.habitants[t.id]));
+/* Tuiles habitants visibles pour cette commune (« question » : aussi avec un chatbot réglé, voir chat.js). */
+export const habitantsVisibles = conf => HABITANTS.filter(t => lienSur(conf && conf.habitants && conf.habitants[t.id]) || (t.id === "question" && /^https:\/\//.test((conf && conf.chatbot && conf.chatbot.endpoint) || "")));
 /* Outils visibles pour cette personne. */
 export const outilsVisibles = (conf, droits) => OUTILS.filter(t => lienSur(conf && conf.outils && conf.outils[t.id]) && (droits || []).includes(t.id));
 

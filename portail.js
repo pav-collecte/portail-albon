@@ -6,6 +6,7 @@ import { ICONES, habitantsVisibles, lienSur } from "./tuiles.js";
 import * as serveur from "./serveur.js";
 import * as nouvelles from "./nouvelles.js";
 import * as equipe from "./equipe.js";
+import * as chat from "./chat.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = s => document.querySelector(s);
@@ -20,8 +21,9 @@ async function demarrer() {
   equipe.regler(conf);
 
   // Raccourci d'appui long (manifest « shortcuts ») : ./?ouvrir=<tuile> → la page de la tuile.
+  // « question » avec un chatbot réglé : la fenêtre du chatbot s'ouvre dans le portail (plus bas).
   const ouvrir = new URLSearchParams(location.search).get("ouvrir");
-  if (ouvrir && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(conf.habitants[ouvrir]); return; }
+  if (ouvrir && !(ouvrir === "question" && chat.actif(conf)) && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(conf.habitants[ouvrir]); return; }
 
   // Apparence de la commune
   const p = conf.portail || {}, nom = (conf.commune && conf.commune.nom) || "";
@@ -36,8 +38,13 @@ async function demarrer() {
 
   // Tuiles habitants
   $("#tuiles").innerHTML = habitantsVisibles(conf).map(t =>
-    `<a class="tuile${t.accent ? " accent" : ""}" href="${esc(conf.habitants[t.id])}"${/^https:/.test(conf.habitants[t.id]) ? ' target="_blank" rel="noopener"' : ""}>`
+    `<a class="tuile${t.accent ? " accent" : ""}" data-id="${t.id}" href="${esc(conf.habitants[t.id])}"${/^https:/.test(conf.habitants[t.id]) ? ' target="_blank" rel="noopener"' : ""}>`
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${esc(t.titre)}</span></a>`).join("");
+
+  // Poser une question : chatbot de la mairie dans le portail (si réglé), sinon le lien de la tuile.
+  const tq = document.querySelector('#tuiles a[data-id="question"]');
+  if (tq && chat.actif(conf)) { tq.removeAttribute("target"); tq.onclick = e => { e.preventDefault(); chat.ouvrir(conf); }; }
+  if (ouvrir === "question" && chat.actif(conf)) chat.ouvrir(conf);
 
   // Dernières nouvelles (masqué sans source)
   nouvelles.afficher($("#nouvelles"), await nouvelles.lire(conf, demo));
