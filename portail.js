@@ -2,7 +2,7 @@
  * Accueil (pour tous) : Dernières nouvelles + tuiles habitants + Espace équipe + Faire connaître l'appli.
  * Après le code : le même accueil + « Mes outils » (equipe.js).
  * Les applis existantes (Collecte, Agenda, Salles) ne changent pas : les tuiles les ouvrent. */
-import { ICONES, habitantsVisibles, lienSur } from "./tuiles.js";
+import { ICONES, habitantsVisibles, lienSur, SUIVRE, moduleActif } from "./tuiles.js";
 import * as serveur from "./serveur.js";
 import * as nouvelles from "./nouvelles.js";
 import * as equipe from "./equipe.js";
@@ -44,17 +44,31 @@ async function demarrer() {
     if (t.id === "site") { try { return "Web<br>" + esc(new URL(conf.habitants.site).hostname.replace(/^www\./, "")); } catch {} }
     return esc(t.titre);
   };
-  $("#tuiles").innerHTML = habitantsVisibles(conf).map(t =>
-    `<a class="tuile${t.accent ? " accent" : ""}" data-id="${t.id}" href="${esc(conf.habitants[t.id])}"${/^https:/.test(conf.habitants[t.id]) ? ' target="_blank" rel="noopener"' : ""}>`
+  // Actualités de la commune (nouvelles.json, écrit par n8n) : bandeau des 3 derniers titres + tuile « Actualités ».
+  const actus = await nouvelles.lire(conf, demo);
+  const voirActus = () => nouvelles.ouvrirListe(actus, conf.nouvelles && conf.nouvelles.page || (conf.habitants && conf.habitants.site));
+  const lienTuile = t => t.id === "actualites" ? "#actualites" : conf.habitants[t.id];
+  $("#tuiles").innerHTML = habitantsVisibles(conf, actus.length).map(t =>
+    `<a class="tuile${t.accent ? " accent" : ""}" data-id="${t.id}" href="${esc(lienTuile(t))}"${/^https:/.test(lienTuile(t)) ? ' target="_blank" rel="noopener"' : ""}>`
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}</span></a>`).join("");
+  const ta = document.querySelector('#tuiles a[data-id="actualites"]');
+  if (ta) ta.onclick = e => { e.preventDefault(); voirActus(); };
+  nouvelles.afficher($("#nouvelles"), moduleActif(conf, "actualites") ? actus : [], voirActus);
+  if (ouvrir === "actualites" && actus.length) voirActus();
 
   // Poser une question : chatbot de la mairie dans le portail (si réglé), sinon le lien de la tuile.
   const tq = document.querySelector('#tuiles a[data-id="question"]');
   if (tq && chat.actif(conf)) { tq.removeAttribute("target"); tq.onclick = e => { e.preventDefault(); chat.ouvrir(conf); }; }
   if (ouvrir === "question" && chat.actif(conf)) chat.ouvrir(conf);
 
-  // Dernières nouvelles (masqué sans source)
-  nouvelles.afficher($("#nouvelles"), await nouvelles.lire(conf, demo));
+  // Suivre la mairie : Facebook, Instagram, PanneauPocket de la commune (masqué si aucun lien).
+  const reseaux = !moduleActif(conf, "suivre") ? [] : SUIVRE.filter(r => conf.suivre && /^https:\/\//.test(conf.suivre[r.id] || ""));
+  const sv = $("#suivre");
+  if (reseaux.length) {
+    sv.hidden = false;
+    sv.innerHTML = `<h2 class="carte-titre">Suivre la mairie</h2><div class="suivre-liens">`
+      + reseaux.map(r => `<a class="suivre-lien ${r.id}" href="${esc(conf.suivre[r.id])}" target="_blank" rel="noopener"><span class="rond">${ICONES[r.id]}</span>${esc(r.titre)}</a>`).join("") + `</div>`;
+  }
 
   // Espace équipe
   

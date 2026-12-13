@@ -79,6 +79,24 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .couvercle { transform-box: fill-box; transform-origin: 0% 100%; animation: couvercle 4.5s ease-in-out infinite; }
 @keyframes couvercle { 0%, 55%, 100% { transform: none; } 68%, 82% { transform: rotate(-32deg); } }
 @media (prefers-reduced-motion: reduce) { .couvercle { animation: none; } }
+.lien-tout { appearance: none; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; font: inherit; font-size: 14px; font-weight: 700; color: var(--brand); justify-content: space-between; cursor: pointer; padding: 0; }
+#actus { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+#actus .feuille { max-width: 30rem; height: min(680px, 88%); animation: apparait .18s ease-out; }
+.actus-liste { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+.actu { display: flex; gap: 12px; background: var(--surface); border-radius: 14px; padding: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.actu img { flex: none; width: 88px; height: 88px; object-fit: cover; border-radius: 10px; background: var(--line); }
+.actu-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.actu-txt small { font-size: 12px; color: var(--muted); }
+.actu-txt b { font-size: 15px; line-height: 1.25; }
+.actu-txt span { font-size: 13px; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.actu-site { text-align: center; font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: underline; padding: 8px 0 4px; }
+.suivre { padding-bottom: 14px; }
+.suivre-liens { display: flex; flex-wrap: wrap; gap: 10px; }
+.suivre-lien { flex: 1 1 0; min-width: 88px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 0; }
+.suivre-lien .rond { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; }
+.suivre-lien.facebook .rond { background: #1877F2; }
+.suivre-lien.instagram .rond { background: radial-gradient(circle at 30% 110%, #FDCB52 0%, #FD5949 45%, #D6249F 65%, #285AEB 100%); }
+.suivre-lien.panneaupocket .rond { background: #E30613; }
 .petit { font-size: 13px; margin: 0; } .clair { color: #fff; opacity: .9; }
 /* Faire connaître */
 .btn-qr { appearance: none; background: var(--surface); border: 2px solid var(--brand); color: var(--brand); border-radius: 18px; min-height: 52px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
@@ -147,6 +165,7 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
     <section class="carte" id="nouvelles" aria-label="Dernières nouvelles" hidden></section>
     <h2 class="rubrique" id="rubrique-habitants" hidden>Pour les habitants</h2>
     <nav class="grille" id="tuiles" aria-label="Services aux habitants"></nav>
+    <section class="carte suivre" id="suivre" aria-label="Suivre la mairie" hidden></section>
     <section class="outils" id="outils" aria-label="Mes outils" hidden></section>
     <button type="button" class="btn-qr" id="btn-qr"><span class="ico"></span>Faire connaître l'appli (QR code)</button>
     <section class="porte" id="porte">
@@ -176,6 +195,12 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
     <ol data-etapes></ol>
     <p class="petit">L'icône « Mairie » apparaît ensuite sur l'écran d'accueil. Vous pourrez alors retirer les anciennes icônes (Collecte, Agenda, Salles).</p>
     <button type="button" class="btn" data-fermer>Fermer</button>
+  </div>
+</div>
+<div class="voile" id="actus" hidden role="dialog" aria-modal="true" aria-label="Actualités de la commune">
+  <div class="feuille chat">
+    <div class="chat-tete"><h2>Actualités</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
+    <div class="actus-liste" data-liste></div>
   </div>
 </div>
 <div class="voile" id="chat" hidden role="dialog" aria-modal="true" aria-label="Poser une question à la mairie">

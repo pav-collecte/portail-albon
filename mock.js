@@ -12,9 +12,11 @@ export const NOUVELLES = {
   maj: new Date().toISOString(),
   source: "démonstration",
   articles: [
-    { titre: "Marché de Noël sur la place samedi", lien: "https://mairie-albon.fr/", date: jour(-2) },
-    { titre: "Travaux route de Saint-Rambert", lien: "https://mairie-albon.fr/", date: jour(-4) },
-    { titre: "Compte rendu du conseil municipal", lien: "https://mairie-albon.fr/", date: jour(-6) },
+    { titre: "Marché de Noël sur la place samedi", lien: "https://mairie-albon.fr/", date: jour(-2), resume: "Artisans, chocolat chaud et visite du Père Noël de 10 h à 18 h sur la place de la mairie." },
+    { titre: "Travaux route de Saint-Rambert", lien: "https://mairie-albon.fr/", date: jour(-4), resume: "Circulation alternée du lundi au vendredi pendant la réfection de la chaussée." },
+    { titre: "Compte rendu du conseil municipal", lien: "https://mairie-albon.fr/", date: jour(-6), resume: "Budget, travaux de l'école et nouveau logo : les décisions de la séance." },
+    { titre: "Les bons gestes de tri", lien: "https://mairie-albon.fr/", date: jour(-12), resume: "Une campagne de sensibilisation au tri des emballages." },
+    { titre: "Les Belles Histoires de Noël à la bibliothèque", lien: "https://mairie-albon.fr/", date: jour(-20), resume: "Une séance de lecture pour les enfants dès 4 ans." },
   ],
 };
 

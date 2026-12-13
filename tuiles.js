@@ -18,6 +18,10 @@ export const ICONES = {
   /* Salle Mendès-France d'Albon : grand toit en pente qui avance, façade vitrée. */
   gestion: I('<path d="M1.5 12.5L16.5 5l6 4"/><path d="M4 11.3V20M21 8.3V20M1.5 20h21"/><path d="M10 8.3V20M14 7.2V20M18 6.5V20M10 13.5h11"/>'),
   cadenas: I('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  actualites: I('<path d="M4 5h13v14a1.5 1.5 0 0 0 1.5 1.5H6A2 2 0 0 1 4 18.5z"/><path d="M17 9h3v9.5a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12.5h7M7 16h4"/>'),
+  facebook: `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21z"/></svg>`,
+  instagram: I('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>'),
+  panneaupocket: I('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/><path d="M9 7.5h6M9 10.5h6M9 13.5h4"/>'),
   qr: I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/>'),
   fleche: I('<path d="M9 6l6 6-6 6"/>'),
 };
@@ -25,6 +29,7 @@ export const ICONES = {
 /* Côté habitants : visibles par tous, dans cet ordre. « accent » = tuile mise en avant (couleur du pourtour). */
 export const HABITANTS = [
   { id: "salles", titre: "Réserver une salle communale", icone: "salles", accent: true },
+  { id: "actualites", titre: "Actualités", icone: "actualites" },
   { id: "meteo", titre: "Météo des points de tri", icone: "meteo" },
   { id: "question", titre: "Poser une question à la mairie", icone: "question" },
   { id: "site", titre: "Site de la mairie", icone: "site" },
@@ -40,7 +45,18 @@ export const OUTILS = [
 ];
 
 /* Tuiles habitants visibles pour cette commune (« question » : aussi avec un chatbot réglé, voir chat.js). */
-export const habitantsVisibles = conf => HABITANTS.filter(t => lienSur(conf && conf.habitants && conf.habitants[t.id]) || (t.id === "question" && /^https:\/\//.test((conf && conf.chatbot && conf.chatbot.endpoint) || "")));
+/* « actualites » : seulement si la commune a une source d'actualités et des articles (nbActus). */
+/* Modules de la commune (config.json → modules, réglés dans la console) : absent = tous ; sinon seuls ceux de la liste. */
+export const moduleActif = (conf, id) => !(conf && Array.isArray(conf.modules)) || conf.modules.includes(id);
+export const habitantsVisibles = (conf, nbActus) => HABITANTS.filter(t => moduleActif(conf, t.id)).filter(t => t.id === "actualites" ? !!(conf && conf.nouvelles && conf.nouvelles.actif && nbActus)
+  : lienSur(conf && conf.habitants && conf.habitants[t.id]) || (t.id === "question" && /^https:\/\//.test((conf && conf.chatbot && conf.chatbot.endpoint) || "")));
+
+/* « Suivre la mairie » : réseaux de la commune (config.json → suivre.<id>), masqués si vides. */
+export const SUIVRE = [
+  { id: "facebook", titre: "Facebook" },
+  { id: "instagram", titre: "Instagram" },
+  { id: "panneaupocket", titre: "PanneauPocket" },
+];
 /* Outils visibles pour cette personne. */
 export const outilsVisibles = (conf, droits) => OUTILS.filter(t => lienSur(conf && conf.outils && conf.outils[t.id]) && (droits || []).includes(t.id));
 
