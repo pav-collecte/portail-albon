@@ -1,9 +1,9 @@
 /* Service worker du portail : installation sur téléphone et ordinateur, ouverture sans réseau.
    Réseau d'abord, mais pas plus de 3 s : au-delà, la copie gardée sur l'appareil répond aussitôt.
    Les appels au serveur (n8n, autre origine) et les applis ouvertes depuis les tuiles ne passent pas ici. */
-const CACHE = "portail-v3";
+const CACHE = "portail-v4";
 const BASE = ["./", "./index.html", "./config.json", "./version.json", "./nouvelles.json", "./portail.js", "./tuiles.js", "./nouvelles.js",
-  "./equipe.js", "./serveur.js", "./partage.js", "./chat.js", "./mock.js", "./qr.js", "./partage-qr.js",
+  "./equipe.js", "./serveur.js", "./partage.js", "./chat.js", "./install.js", "./mock.js", "./qr.js", "./partage-qr.js",
   "./icon-192.png", "./icon-512.png", "./favicon.png", "./apple-touch-icon.png", "./manifest.webmanifest"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(BASE.map(u => c.add(new Request(u, { cache: "no-cache" })).catch(() => {})))).then(() => self.skipWaiting()));

@@ -7,6 +7,7 @@ import * as serveur from "./serveur.js";
 import * as nouvelles from "./nouvelles.js";
 import * as equipe from "./equipe.js";
 import * as chat from "./chat.js";
+import * as installation from "./install.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = s => document.querySelector(s);
@@ -35,6 +36,7 @@ async function demarrer() {
   const logo = conf.commune && conf.commune.logo;
   if (logo && /^(https:\/\/|\.\/|[\w-]+\.(png|jpe?g|svg|webp)$)/i.test(logo)) { const im = $("#logo"); im.src = logo; im.alt = "Logo " + nomMairie(nom); im.hidden = false; }
   $("#demo").hidden = !demo;
+  installation.brancher($("#bandeau-installer"));
 
   // Tuiles habitants
   $("#tuiles").innerHTML = habitantsVisibles(conf).map(t =>
