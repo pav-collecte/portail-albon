@@ -7,7 +7,8 @@ const I = d => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 2
 
 export const ICONES = {
   salles: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>'),
-  meteo: I('<circle cx="9" cy="9" r="3.5"/><path d="M9 2v1.5M2 9h1.5M4 4l1 1M14 4l-1 1"/><path d="M10 20h8a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A3 3 0 0 0 10 20z"/>'),
+  /* Météo des points de tri : le conteneur de tri (comme « Tournée Collecte ») avec un petit soleil. */
+  meteo: I('<g transform="translate(-1.5 3) scale(.8)"><path d="M3.5 7.2h17v2.3h-17z"/><path d="M10 5.6h4"/><path d="M5 9.5h14l-1.3 10h-11.4z"/><path d="M9 13h6"/><circle cx="8" cy="21" r="1.2"/><circle cx="16" cy="21" r="1.2"/></g><g stroke="#E8B000"><circle cx="18" cy="6" r="3" fill="#E8B000" stroke="none"/><path d="M18 .8v1.2M23.2 6H22M12.8 6H14M21.7 2.3l-.8.8M14.3 2.3l.8.8M21.7 9.7l-.8-.8" stroke-width="1.7"/></g>'),
   question: I('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'),
   site: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
   /* Conteneur de tri : le couvercle s'ouvre et se referme doucement (animation CSS « couvercle » dans index.html). */
