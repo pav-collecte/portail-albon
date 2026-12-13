@@ -1,7 +1,7 @@
 /* Données de démonstration (adresse avec « demo », ou aucun serveur configuré). Rien n'est envoyé.
  * Codes : DEMO-ELU (Collecte, Agenda, Salles), DEMO-AGENT (Collecte seulement). */
 const PERSONNES = {
-  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles"] },
+  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles", "alertes", "alertes_reseaux"] },
   "DEMO-AGENT": { nom: "Paul", role: "agent", droits: ["collecte"] },
 };
 const p2 = n => String(n).padStart(2, "0");
@@ -31,6 +31,14 @@ export const AVENIR = {
   ],
 };
 
+export const ALERTES = {
+  maj: new Date().toISOString(),
+  alertes: [
+    { id: "demo-1", source: "mairie", niveau: "orange", titre: "Rhône : montée des eaux attendue cette nuit", resume: "Évitez les berges et le chemin du bord du Rhône. Parking de la salle des fêtes fermé.", lien: "https://mairie-albon.fr/", date: jour(0) },
+    { id: "demo-2", source: "mairie", niveau: "info", titre: "Route Epaône fermée (travaux)", resume: "Déviation par la RD 122 jusqu'au 20 décembre.", lien: "https://mairie-albon.fr/", date: jour(-3) },
+  ],
+};
+
 export async function repondre({ action, code }) {
   await new Promise(ok => setTimeout(ok, 250));
   const p = PERSONNES[String(code || "").trim().toUpperCase()];
@@ -39,6 +47,12 @@ export async function repondre({ action, code }) {
     const dates = p.droits.includes("agenda") ? [{ debut: jour(3), titre: "Conseil municipal" }, { debut: jour(5).slice(0, 10), journee: true, titre: "Journée citoyenne" }, { debut: jour(8), titre: "Arbre de Noël de l'école" }] : [];
     const dates_tous = p.droits.includes("agenda") ? [{ debut: jour(1), titre: "Permanence du maire" }, { debut: jour(2), titre: "Commission travaux" }, dates[0]] : [];
     return Object.assign({ ok: true, dates, dates_tous }, p);
+  }
+  if (["alertes_liste", "alerte_publier", "alerte_terminer"].includes(action)) {
+    if (!p || !p.droits.includes("alertes")) return { ok: false, message: "Les alertes ne sont pas ouvertes pour ce code." };
+    if (action === "alertes_liste") return { ok: true, alertes: ALERTES.alertes.map((a, i) => ({ id: i + 1, titre: a.titre, message: a.resume, niveau: a.niveau, fin: i ? "" : jour(2).slice(0, 11) + "08:00", lien: a.lien, diffusion: i ? "" : "publie" })) };
+    if (action === "alerte_terminer") return { ok: true, message: "Démonstration : alerte terminée (rien n'est envoyé)." };
+    return { ok: true, message: "Démonstration : alerte publiée (rien n'est envoyé)." };
   }
   return { ok: false, message: "Action inconnue : " + action };
 }

@@ -5,6 +5,9 @@
 import { ICONES, outilsVisibles } from "./tuiles.js";
 import { appel } from "./serveur.js";
 
+/* Tuile « Alertes » (droit « alertes » renvoyé par le serveur) : ouvre l'écran de l'équipe dans le portail. */
+const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>`;
+
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let CONF = {}, CLE = "pav-portail-code";
 const lire = () => { try { return localStorage.getItem(CLE); } catch { return null; } };
@@ -39,14 +42,17 @@ export async function afficher(el, porte) {
   catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
   if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; rubrique(false); return; }
   rubrique(true);
-  const outils = outilsVisibles(CONF, p.droits);
+  const outils = outilsVisibles(CONF, p.droits), alertes = (p.droits || []).includes("alertes");
   el.innerHTML = `<p class="reserve">${CADENAS}Réservé aux élus et agents</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
-    + (outils.length ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
-      + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}</div>`
+    + (outils.length || alertes ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+      + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
+      + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { ecrire(null); afficher(el, porte); };
+  const ba = el.querySelector("[data-alertes]");
+  if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p);
 }
 

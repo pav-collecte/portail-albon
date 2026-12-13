@@ -5,6 +5,7 @@
 import { ICONES, habitantsVisibles, lienSur, SUIVRE, moduleActif } from "./tuiles.js";
 import * as serveur from "./serveur.js";
 import * as nouvelles from "./nouvelles.js";
+import * as alertes from "./alertes.js";
 import * as equipe from "./equipe.js";
 import * as chat from "./chat.js";
 import * as installation from "./install.js";
@@ -38,6 +39,9 @@ async function demarrer() {
   $("#demo").hidden = !demo;
   installation.brancher($("#bandeau-installer"), $("#pied-installer"));
   fetch("version.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => { const n = v && /^[\w.-]{1,40}$/.test(v.version || "") ? v.version.replace(/^pilote-/, "") : ""; if (n) $(".pied").firstChild.textContent += " · version " + n; }).catch(() => {});
+
+  // Alertes de la commune (alertes.json, lu sur la rubrique « Alerte » du site par n8n) : bandeau en tête, relu au retour dans l'appli.
+  alertes.suivre($("#alertes"), conf, demo);
 
   // Tuiles habitants. Site de la mairie : « Web » + son adresse (ex. « Web mairie-albon.fr », demande de sixtine).
   const titreTuile = t => {

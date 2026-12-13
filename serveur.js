@@ -4,6 +4,7 @@
  * Workflow n8n « PAV — portail (espace équipe) », webhook pav-portail (source : n8n/construire.py) :
  *   portail_entrer  { commune, code }  → { ok, nom, role, droits: ["collecte","agenda","salles"], dates: [{ debut, journee, titre, lieu }] }
  *   (dates : 3 prochaines de l'Agenda, si la personne y a droit ; portail_dates = même réponse)
+ *   alertes_liste / alerte_publier { titre, message, niveau, fin, diffuser, id? } / alerte_terminer { id } : droit « alertes »
  * Les « Dernières nouvelles » ne passent pas par ici : n8n publie nouvelles.json dans le dépôt de la commune. */
 
 let CONF = {}, DEMO = true;

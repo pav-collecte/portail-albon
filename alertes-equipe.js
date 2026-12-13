@@ -1,0 +1,106 @@
+/* Écran « Alertes » de l'équipe (élus et agents, après le code) : rédiger, modifier, terminer une alerte.
+ * Le site de la commune est la source : chaque alerte est publiée dans sa rubrique « Alerte » (n8n, accès WordPress),
+ * puis l'appli des habitants la reprend (alertes.json, 5 minutes au plus) ; si on coche « Diffuser », le texte part tel quel
+ * sur Facebook, Instagram et PanneauPocket de la commune (réglés dans la console). Fin automatique à la date choisie. */
+import { appel } from "./serveur.js";
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const NIVEAUX = [["info", "Info"], ["jaune", "Jaune"], ["orange", "Orange"], ["rouge", "Rouge"]];
+const LIBELLE = { info: "Info pratique", jaune: "Vigilance jaune", orange: "Vigilance orange", rouge: "Alerte rouge" };
+/* Modèles : titre et message proposés quand on choisit un type (modifiables). */
+const TYPES = [
+  ["inondation", "Inondation", "orange", "Risque d'inondation", "Évitez les berges et les routes inondées. Ne traversez pas une zone inondée, à pied comme en voiture."],
+  ["tempete", "Tempête", "orange", "Vents violents attendus", "Rentrez ou attachez les objets qui peuvent s'envoler. Évitez les déplacements et les abords des arbres."],
+  ["canicule", "Canicule", "orange", "Canicule : prenez soin de vous", "Buvez régulièrement, restez au frais aux heures chaudes et prenez des nouvelles des personnes âgées ou isolées."],
+  ["neige", "Neige, verglas", "jaune", "Neige et verglas sur les routes", "Limitez vos déplacements et équipez votre véhicule. Pensez à dégager le trottoir devant chez vous."],
+  ["eau", "Eau potable", "orange", "Coupure d'eau", "Une coupure d'eau est prévue. Faites une réserve d'eau avant la coupure."],
+  ["route", "Route fermée", "info", "Route fermée", "La circulation est interdite. Une déviation est mise en place."],
+  ["autre", "Autre", "", "", ""],
+];
+const p2 = n => String(n).padStart(2, "0");
+const pourChamp = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + "T" + p2(d.getHours()) + ":" + p2(d.getMinutes());
+const demain = () => { const d = new Date(Date.now() + 86400000); d.setMinutes(0, 0, 0); return pourChamp(d); };
+const finLisible = f => { const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return "sans date de fin";
+  const d = new Date(+m[1], +m[2] - 1, +m[3]); return "jusqu'au " + d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " " + (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : ""); };
+
+let CODE = "", FEN = null, ZONE = null, LISTE = [], RESEAUX = false;
+
+export function ouvrir(code, reseaux) {
+  CODE = code; RESEAUX = !!reseaux; FEN = document.getElementById("fen-alertes"); ZONE = FEN.querySelector("[data-zone]");
+  const avant = document.activeElement;
+  const touche = e => { if (e.key === "Escape") fermer(); };
+  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); };
+  FEN.querySelector("[data-fermer]").onclick = fermer;
+  FEN.onclick = e => { if (e.target === FEN) fermer(); };
+  document.addEventListener("keydown", touche);
+  FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
+  liste();
+}
+
+async function liste(message) {
+  ZONE.innerHTML = `<p class="petit clair">Lecture des alertes du site…</p>`;
+  let r;
+  try { r = await appel("alertes_liste", { code: CODE }); } catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  LISTE = r.alertes || [];
+  ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "")
+    + `<button type="button" class="al-nouvelle" data-nouvelle>+ Nouvelle alerte</button>`
+    + `<h3 class="al-rub">En cours sur le site et dans l'appli</h3>`
+    + (LISTE.length ? LISTE.map(a => `<div class="al-carte"><span class="al-badge niv-${esc(a.niveau)}">${esc(LIBELLE[a.niveau] || "")}</span>`
+      + `<b>${esc(a.titre)}</b><span class="petit">${esc(finLisible(a.fin))}${a.diffusion ? " · réseaux : " + esc(a.diffusion) : ""}</span>`
+      + `<div class="al-actions"><button type="button" data-modifier="${a.id}">Modifier</button><button type="button" data-terminer="${a.id}">Terminer</button></div></div>`).join("")
+      : `<p class="petit clair">Aucune alerte en cours.</p>`)
+    + `<p class="petit clair">Une alerte publiée ici va dans la rubrique « Alerte » du site, puis dans l'appli des habitants (5 minutes au plus). Elle disparaît d'elle-même à sa date de fin.</p>`;
+  ZONE.querySelector("[data-nouvelle]").onclick = () => formulaire();
+  ZONE.querySelectorAll("[data-modifier]").forEach(b => b.onclick = () => formulaire(LISTE.find(a => String(a.id) === b.dataset.modifier)));
+  ZONE.querySelectorAll("[data-terminer]").forEach(b => b.onclick = async () => {
+    if (b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = "Confirmer la fin"; b.classList.add("danger"); return; }
+    b.disabled = true; b.textContent = "Un instant…";
+    try { const r = await appel("alerte_terminer", { code: CODE, id: +b.dataset.terminer }); liste(r.message); }
+    catch (e) { b.disabled = false; b.textContent = "Terminer"; alerteMsg(e.message); }
+  });
+  ZONE.scrollTop = 0;
+}
+const alerteMsg = t => { const p = document.createElement("p"); p.className = "al-msg ko"; p.textContent = t; ZONE.prepend(p); ZONE.scrollTop = 0; };
+
+function formulaire(a) {
+  const ed = a || { niveau: "", titre: "", message: "", fin: demain() };
+  ZONE.innerHTML = `<form class="al-form" novalidate>
+    <button type="button" class="lien-clair" data-retour>‹ Retour aux alertes</button>
+    <h3 class="al-rub">${a ? "Modifier l'alerte" : "Nouvelle alerte"}</h3>
+    ${a ? "" : `<fieldset><legend>Type</legend><div class="al-puces">${TYPES.map(t => `<button type="button" data-type="${t[0]}">${t[1]}</button>`).join("")}</div></fieldset>`}
+    <fieldset><legend>Niveau</legend><div class="al-niveaux">${NIVEAUX.map(n => `<button type="button" class="niv-${n[0]}" data-niveau="${n[0]}" aria-pressed="${ed.niveau === n[0]}">${n[1]}</button>`).join("")}</div></fieldset>
+    <label>Titre (court)<input name="titre" maxlength="140" required value="${esc(ed.titre)}"></label>
+    <label>Message et consignes pour les habitants<textarea name="message" rows="5" maxlength="3000" required>${esc(ed.message)}</textarea></label>
+    <label>Fin automatique<input type="datetime-local" name="fin" value="${esc(ed.fin)}"></label>
+    ${a || !RESEAUX ? "" : `<label class="al-coche"><input type="checkbox" name="diffuser"> Diffuser aussi sur les réseaux de la commune (Facebook, Instagram, PanneauPocket), texte tel quel</label>`}
+    <div class="al-apercu" data-apercu></div>
+    <p class="al-msg ko" data-erreur hidden></p>
+    <button type="submit" class="al-publier">${a ? "Enregistrer les changements" : "Publier sur le site et dans l'appli"}</button>
+  </form>`;
+  const f = ZONE.querySelector("form"); let niveau = ed.niveau;
+  const apercu = () => {
+    const t = f.titre.value.trim(), m = f.message.value.trim();
+    f.querySelector("[data-apercu]").innerHTML = niveau && t ? `<span class="petit">Aperçu pour les habitants</span><div class="alerte niv-${niveau}"><span class="al-txt"><small>${LIBELLE[niveau]}</small><b>${esc(t)}</b>${m ? `<span>${esc(m)}</span>` : ""}</span></div>` : "";
+  };
+  const choisirNiveau = n => { niveau = n; f.querySelectorAll("[data-niveau]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.niveau === n))); apercu(); };
+  f.querySelectorAll("[data-niveau]").forEach(b => b.onclick = () => choisirNiveau(b.dataset.niveau));
+  f.querySelectorAll("[data-type]").forEach(b => b.onclick = () => {
+    const t = TYPES.find(x => x[0] === b.dataset.type);
+    f.querySelectorAll("[data-type]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    if (t[3]) { f.titre.value = t[3]; f.message.value = t[4]; } if (t[2]) choisirNiveau(t[2]); apercu();
+  });
+  f.titre.oninput = f.message.oninput = apercu;
+  f.querySelector("[data-retour]").onclick = () => liste();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const err = f.querySelector("[data-erreur]"), btn = f.querySelector("[type=submit]");
+    const d = { code: CODE, titre: f.titre.value.trim(), message: f.message.value.trim(), niveau, fin: f.fin.value, diffuser: !!(f.diffuser && f.diffuser.checked) };
+    if (a) d.id = a.id;
+    const manque = !niveau ? "Choisissez un niveau." : d.titre.length < 4 ? "Donnez un titre à l'alerte." : !d.message ? "Écrivez le message pour les habitants." : "";
+    if (manque) { err.hidden = false; err.textContent = manque; return; }
+    btn.disabled = true; btn.textContent = "Publication…"; err.hidden = true;
+    try { const r = await appel("alerte_publier", d); liste(r.message); }
+    catch (x) { btn.disabled = false; btn.textContent = a ? "Enregistrer les changements" : "Publier sur le site et dans l'appli"; err.hidden = false; err.textContent = x.message; }
+  };
+  apercu(); ZONE.scrollTop = 0; f.titre.focus();
+}
