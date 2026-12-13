@@ -22,7 +22,7 @@
   ],
   "shortcuts": [
     {
-      "name": "Réserver une salle",
+      "name": "Réserver une salle communale",
       "short_name": "Salle",
       "url": "./?ouvrir=salles&app=1",
       "icons": [

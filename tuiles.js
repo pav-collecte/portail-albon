@@ -23,7 +23,7 @@ export const ICONES = {
 
 /* Côté habitants : visibles par tous, dans cet ordre. « accent » = tuile mise en avant (couleur du pourtour). */
 export const HABITANTS = [
-  { id: "salles", titre: "Réserver une salle", icone: "salles", accent: true },
+  { id: "salles", titre: "Réserver une salle communale", icone: "salles", accent: true },
   { id: "meteo", titre: "Météo des points de tri", icone: "meteo" },
   { id: "question", titre: "Poser une question à la mairie", icone: "question" },
   { id: "site", titre: "Site de la mairie", icone: "site" },
