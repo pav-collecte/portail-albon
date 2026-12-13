@@ -21,7 +21,8 @@ export function ouvrir(conf) {
   const m = conf.chatbot.mentions;
   d.querySelector("[data-note]").innerHTML = "Vos questions sont conservées 6 mois pour améliorer les réponses. Ne donnez pas d'informations personnelles."
     + (/^https:\/\//.test(m || "") ? ` <a href="${esc(m)}" target="_blank" rel="noopener">En savoir plus</a>` : "");
-  const fermer = () => { d.hidden = true; document.removeEventListener("keydown", touche); };
+  const avant = document.activeElement;
+  const fermer = () => { d.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); };
   const touche = e => { if (e.key === "Escape") fermer(); };
   d.querySelector("[data-fermer]").onclick = fermer;
   d.onclick = e => { if (e.target === d) fermer(); };
@@ -43,5 +44,6 @@ export function ouvrir(conf) {
     }
     btn.disabled = false; fil.scrollTop = fil.scrollHeight; champ.focus();
   };
+  document.documentElement.classList.add("modal-ouverte");
   d.hidden = false; champ.focus();
 }

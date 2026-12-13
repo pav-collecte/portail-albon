@@ -74,7 +74,13 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px)); }
 .feuille { background: var(--surface); color: var(--ink); width: 100%; max-width: 32rem; max-height: 100%; overflow: auto; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
 /* Chatbot de la mairie */
-.chat { height: min(640px, 100%); padding: 0; overflow: hidden; gap: 0; }
+.chat { height: min(600px, 100%); padding: 0; overflow: hidden; gap: 0; }
+/* Fenêtre modale : le portail reste visible (assombri et flouté) autour, quelle que soit la taille de l'écran. */
+#chat { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+#chat .feuille { max-width: 30rem; height: min(600px, 86%); animation: apparait .18s ease-out; }
+@keyframes apparait { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #chat .feuille { animation: none; } }
+html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .chat-tete { background: var(--brand); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
 .chat-tete h2 { font-size: 16px; flex: 1; }
 .chat-tete button { appearance: none; border: 0; background: rgba(255,255,255,.14); color: #fff; border-radius: 10px; min-width: 44px; min-height: 44px; font-size: 20px; cursor: pointer; }
