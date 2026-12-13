@@ -1,15 +1,6 @@
 {
-  "maj": "2026-12-13T21:05:49.330Z",
+  "maj": "2026-12-13T21:10:49.698Z",
   "alertes": [
-    {
-      "id": "site-2569",
-      "source": "mairie",
-      "niveau": "info",
-      "titre": "Risque d’inondation",
-      "resume": "Évitez les berges et les routes inondées. Ne traversez pas une zone inondée, à pied comme en voiture. Jusqu’au lundi 14 décembre, 22 h.",
-      "lien": "https://www.mairie-albon.fr/risque-dinondation/",
-      "date": "2026-12-13T22:03:05"
-    },
     {
       "id": "site-138",
       "source": "mairie",
