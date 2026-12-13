@@ -1,7 +1,7 @@
 {
   "name": "Mairie d'Albon",
   "short_name": "Mairie",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#F4F1EA",
@@ -24,7 +24,7 @@
     {
       "name": "Réserver une salle",
       "short_name": "Salle",
-      "url": "./?ouvrir=salles",
+      "url": "./?ouvrir=salles&app=1",
       "icons": [
         {
           "src": "icon-192.png",
@@ -35,7 +35,7 @@
     {
       "name": "Météo des points de tri",
       "short_name": "Météo tri",
-      "url": "./?ouvrir=meteo",
+      "url": "./?ouvrir=meteo&app=1",
       "icons": [
         {
           "src": "icon-192.png",
@@ -46,7 +46,7 @@
     {
       "name": "Poser une question à la mairie",
       "short_name": "Question",
-      "url": "./?ouvrir=question",
+      "url": "./?ouvrir=question&app=1",
       "icons": [
         {
           "src": "icon-192.png",
@@ -57,7 +57,7 @@
     {
       "name": "Site de la mairie",
       "short_name": "Site",
-      "url": "./?ouvrir=site",
+      "url": "./?ouvrir=site&app=1",
       "icons": [
         {
           "src": "icon-192.png",

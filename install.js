@@ -3,7 +3,16 @@
  * capté tôt dans index.html → window.__installation). Ailleurs (onglet ouvert depuis une autre appli, iPhone,
  * Firefox…) : le geste à faire, expliqué pas à pas. Masqué une fois installé ; × = masqué 30 jours. */
 const CLE = "pav-portail-installer-masque", DELAI = 30 * 24 * 3600 * 1000;
-const installe = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+/* « Installé » = ouvert depuis l'icône du portail (start_url ./?app=1, gardé pour la session).
+ * display-mode ne suffit pas : quand une autre appli installée (Collecte, Agenda, Salles) ouvre le portail,
+ * Android l'affiche dans la fenêtre de cette appli (barre avec une croix), en mode « standalone » aussi. */
+const autonome = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const installe = () => {
+  try {
+    if (new URLSearchParams(location.search).get("app") === "1") sessionStorage.setItem("pav-portail-app", "1");
+    return autonome() && sessionStorage.getItem("pav-portail-app") === "1";
+  } catch { return false; }
+};
 const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const android = /Android/i.test(navigator.userAgent);
 const safari = ios && /Safari/i.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
