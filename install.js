@@ -21,9 +21,9 @@ function etapes() {
   if (ios) return (safari ? "" : "<li>Ouvrez d'abord cette page dans <b>Safari</b> (bouton « Ouvrir dans Safari » ou copiez l'adresse).</li>")
     + "<li>Touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li>"
     + "<li>Choisissez <b>« Sur l'écran d'accueil »</b>, puis <b>« Ajouter »</b>.</li>";
-  if (android) return "<li>Touchez les <b>trois points ⋮</b> en haut à droite.</li>"
-    + "<li>Si vous voyez <b>« Ouvrir dans Chrome »</b>, touchez-le, puis touchez à nouveau les trois points ⋮.</li>"
-    + "<li>Touchez <b>« Installer l'appli »</b> ou <b>« Ajouter à l'écran d'accueil »</b>, puis confirmez.</li>";
+  if (android) return "<li>Touchez les <b>trois points ⋮</b> en haut à droite, puis <b>« Ouvrir dans Chrome »</b>.</li>"
+    + "<li>Dans Chrome, touchez <b>« Installer »</b> dans le bandeau en haut, puis confirmez.</li>"
+    + "<li>Si Chrome ne propose rien : trois points ⋮, puis <b>« Installer l'appli »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.</li>";
   return "<li>Dans Chrome ou Edge, cliquez sur l'<b>icône d'installation</b> à droite de la barre d'adresse (un écran avec une flèche).</li>"
     + "<li>Ou ouvrez le menu du navigateur et choisissez <b>« Installer »</b>.</li>";
 }
@@ -58,7 +58,13 @@ export function brancher(bandeau) {
   bandeau.querySelector("[data-installer]").onclick = async () => {
     const ev = window.__installation;
     if (ev) { if (await proposer(ev)) fini(); return; }
-    if (android && !demande) { location.href = lienChrome(); return; }
+    if (android && !demande) {
+      /* Essai : rouvrir dans Chrome. Si la page est toujours là 1,5 s après (Chrome garde le lien dans la même
+       * fenêtre quand il vient de sa propre fenêtre d'appli), on montre le geste « Ouvrir dans Chrome ». */
+      location.href = lienChrome();
+      setTimeout(() => { if (document.visibilityState === "visible") montrerEtapes(); }, 1500);
+      return;
+    }
     montrerEtapes();
   };
   bandeau.querySelector("[data-masquer]").onclick = () => { try { localStorage.setItem(CLE, String(Date.now())); } catch {} bandeau.hidden = true; };
@@ -66,6 +72,7 @@ export function brancher(bandeau) {
 
   /* Arrivée dans Chrome par ce lien : la fenêtre « Installer maintenant » s'ouvre d'elle-même ;
    * Android exige ensuite un appui (le bouton), puis sa propre confirmation. */
+  if (demande && autonome()) { montrerEtapes(); return; }
   if (demande) {
     zone.hidden = true; action.hidden = false; d.hidden = false;
     const b = action.querySelector("button"), msg = action.querySelector("p");

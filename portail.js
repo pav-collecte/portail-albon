@@ -37,6 +37,7 @@ async function demarrer() {
   if (logo && /^(https:\/\/|\.\/|[\w-]+\.(png|jpe?g|svg|webp)$)/i.test(logo)) { const im = $("#logo"); im.src = logo; im.alt = "Logo " + nomMairie(nom); im.hidden = false; }
   $("#demo").hidden = !demo;
   installation.brancher($("#bandeau-installer"));
+  fetch("version.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => { const n = v && /^[\w.-]{1,40}$/.test(v.version || "") ? v.version.replace(/^pilote-/, "") : ""; if (n) $(".pied").textContent += " · version " + n; }).catch(() => {});
 
   // Tuiles habitants
   $("#tuiles").innerHTML = habitantsVisibles(conf).map(t =>
