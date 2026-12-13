@@ -21,7 +21,10 @@ export function codeAdresse() {
   } catch {}
 }
 
-const lienOutil = (url, code) => url + (url.includes("#") ? "&" : "#") + "code=" + encodeURIComponent(code);
+/* « portail=1 » : l'appli ouverte sait qu'on vient du portail et ne propose ni l'invitation « cette appli déménage »
+ * ni sa propre installation (demenage.js). */
+const lienOutil = (url, code) => url + (url.includes("#") ? "&" : "#") + "code=" + encodeURIComponent(code) + "&portail=1";
+const CADENAS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
 
 export async function afficher(el, porte) {
   const code = lire();
@@ -33,7 +36,7 @@ export async function afficher(el, porte) {
   catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
   if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; return; }
   const outils = outilsVisibles(CONF, p.droits);
-  el.innerHTML = `<div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
+  el.innerHTML = `<p class="reserve">${CADENAS}Réservé aux élus et agents</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
     + (outils.length ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}</div>`

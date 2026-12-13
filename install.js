@@ -1,16 +1,29 @@
-/* « Installer l'appli » : bandeau en haut du portail tant qu'il n'est pas installé.
+/* « Installer l'appli » : bandeau en haut du portail tant qu'il n'est pas installé (ou petit lien en bas de page, voir plus bas).
  * Chrome / Edge / Android (dans le vrai navigateur) : la fenêtre d'installation du système (beforeinstallprompt,
  * capté tôt dans index.html → window.__installation). Ailleurs (onglet ouvert depuis une autre appli, iPhone,
  * Firefox…) : le geste à faire, expliqué pas à pas. Masqué une fois installé ; × = masqué 30 jours. */
 const CLE = "pav-portail-installer-masque", DELAI = 30 * 24 * 3600 * 1000;
-/* « Installé » = ouvert depuis l'icône du portail (start_url ./?app=1, gardé pour la session).
- * display-mode ne suffit pas : quand une autre appli installée (Collecte, Agenda, Salles) ouvre le portail,
- * Android l'affiche dans la fenêtre de cette appli (barre avec une croix), en mode « standalone » aussi. */
+/* Où est-on ?
+ * - « Fenêtre d'appli » (display-mode standalone) : soit le portail installé, soit la fenêtre d'une AUTRE appli
+ *   installée (Collecte, Agenda, Salles) qui a ouvert le portail (Android l'affiche ainsi, barre avec une croix).
+ *   Jamais le gros bandeau dans une fenêtre d'appli.
+ * - « Installé » = ouvert depuis l'icône du portail : start_url ./?app=1 (gardé pour la session), ou une fenêtre
+ *   d'appli sans page d'origine étrangère (une icône lancée depuis l'écran d'accueil n'a pas de referrer), ou
+ *   l'installation déjà vue sur cet appareil (événement appinstalled, ou un lancement ?app=1 passé).
+ * Installé : rien du tout. Fenêtre d'une autre appli, ou navigateur alors que l'appli est déjà installée :
+ * seulement un petit lien en bas de page. Navigateur, pas encore installé : le bandeau. */
 const autonome = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const DEJA = "pav-portail-installe";
+const lireL = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const ecrireL = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const referrerEtranger = () => { try { return !!document.referrer && new URL(document.referrer).origin !== location.origin; } catch { return false; } };
 const installe = () => {
   try {
-    if (new URLSearchParams(location.search).get("app") === "1") sessionStorage.setItem("pav-portail-app", "1");
-    return autonome() && sessionStorage.getItem("pav-portail-app") === "1";
+    if (new URLSearchParams(location.search).get("app") === "1") { sessionStorage.setItem("pav-portail-app", "1"); ecrireL(DEJA, "1"); }
+    if (!autonome()) return false;
+    if (sessionStorage.getItem("pav-portail-app") === "1") return true;
+    if (!referrerEtranger()) { sessionStorage.setItem("pav-portail-app", "1"); return true; }
+    return false;
   } catch { return false; }
 };
 const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -41,21 +54,22 @@ const proposer = async ev => {
   try { ev.prompt(); const r = await ev.userChoice; return !!(r && r.outcome === "accepted"); } catch { return false; }
 };
 
-export function brancher(bandeau) {
+export function brancher(bandeau, pied) {
   if (!bandeau || installe()) return;
   const q = new URLSearchParams(location.search), demande = q.get("installer") === "1";
   if (demande) { q.delete("installer"); const r = q.toString(); history.replaceState(null, "", location.pathname + (r ? "?" + r : "") + location.hash); }
   let t = 0; try { t = +localStorage.getItem(CLE) || 0; } catch {}
-  if (!demande && t && Date.now() - t < DELAI) return;
-  bandeau.hidden = false;
+  /* Gros bandeau seulement dans le navigateur, si l'appli n'y a jamais été installée et sans « × » récent. */
+  const discret = autonome() || lireL(DEJA) === "1" || (t && Date.now() - t < DELAI);
+  if (!demande && discret) { if (pied) pied.hidden = false; } else bandeau.hidden = false;
   const d = document.getElementById("installer"), zone = d.querySelector("[data-etapes]"), action = d.querySelector("[data-action]");
   const fermerAide = () => { d.hidden = true; };
   d.querySelector("[data-fermer]").onclick = fermerAide;
   d.onclick = e => { if (e.target === d) fermerAide(); };
   const montrerEtapes = () => { action.hidden = true; zone.hidden = false; zone.innerHTML = etapes(); d.hidden = false; };
-  const fini = () => { bandeau.hidden = true; d.hidden = true; };
+  const fini = () => { bandeau.hidden = true; d.hidden = true; if (pied) pied.hidden = true; ecrireL(DEJA, "1"); };
 
-  bandeau.querySelector("[data-installer]").onclick = async () => {
+  const installer = async () => {
     const ev = window.__installation;
     if (ev) { if (await proposer(ev)) fini(); return; }
     if (android && !demande) {
@@ -67,7 +81,9 @@ export function brancher(bandeau) {
     }
     montrerEtapes();
   };
-  bandeau.querySelector("[data-masquer]").onclick = () => { try { localStorage.setItem(CLE, String(Date.now())); } catch {} bandeau.hidden = true; };
+  bandeau.querySelector("[data-installer]").onclick = installer;
+  if (pied) pied.onclick = installer;
+  bandeau.querySelector("[data-masquer]").onclick = () => { try { localStorage.setItem(CLE, String(Date.now())); } catch {} bandeau.hidden = true; if (pied) pied.hidden = false; };
   addEventListener("appinstalled", fini);
 
   /* Arrivée dans Chrome par ce lien : la fenêtre « Installer maintenant » s'ouvre d'elle-même ;
