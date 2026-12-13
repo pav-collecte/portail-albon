@@ -29,6 +29,20 @@
     "accueil": ""
   },
   "nouvelles": {
-    "actif": false
+    "actif": true,
+    "page": "https://mairie-albon.fr/"
+  },
+  "modules": [
+    "salles",
+    "actualites",
+    "meteo",
+    "question",
+    "site",
+    "suivre"
+  ],
+  "suivre": {
+    "facebook": "",
+    "instagram": "",
+    "panneaupocket": ""
   }
 }
