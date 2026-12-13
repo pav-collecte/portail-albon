@@ -17,7 +17,11 @@ export async function lire(conf, demo) {
   let j = null;
   if (demo) j = (await import("./mock.js")).ALERTES;
   else try { j = await fetch("alertes.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null); } catch { j = null; }
-  return ((j && j.alertes) || []).filter(a => a && a.titre && NIVEAUX[a.niveau]).slice(0, 5);
+  // Plusieurs alertes : la plus grave d'abord (rouge, orange, jaune, info), puis la plus récente.
+  const rang = Object.keys(NIVEAUX);
+  return ((j && j.alertes) || []).filter(a => a && a.titre && NIVEAUX[a.niveau])
+    .sort((a, b) => rang.indexOf(b.niveau) - rang.indexOf(a.niveau) || String(b.date || "").localeCompare(String(a.date || "")))
+    .slice(0, 5);
 }
 
 export function afficher(el, alertes) {
