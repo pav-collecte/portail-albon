@@ -23,6 +23,7 @@ const demain = () => { const d = new Date(Date.now() + 86400000); d.setMinutes(0
 const finLisible = f => { const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return "sans date de fin";
   const d = new Date(+m[1], +m[2] - 1, +m[3]); return "jusqu'au " + d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " " + (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : ""); };
 
+const CANAUX = [["facebook", "Facebook"], ["instagram", "Instagram"], ["panneaupocket", "PanneauPocket"]];
 let CODE = "", FEN = null, ZONE = null, LISTE = [], RESEAUX = false;
 
 export function ouvrir(code, reseaux) {
@@ -74,10 +75,12 @@ function formulaire(a) {
     <label>Titre (court)<input name="titre" maxlength="140" required value="${esc(ed.titre)}"></label>
     <label>Message et consignes pour les habitants<textarea name="message" rows="5" maxlength="3000" required>${esc(ed.message)}</textarea></label>
     <label>Fin automatique<input type="datetime-local" name="fin" value="${esc(ed.fin)}"></label>
-    ${a || !RESEAUX ? "" : `<label class="al-coche"><input type="checkbox" name="diffuser"> <span><b>Publier aussi MAINTENANT sur Facebook, Instagram et PanneauPocket</b><br>Sans validation par mail, texte tel quel. Les alertes ne passent jamais par le circuit habituel des actualités : pas de double publication, et ce circuit continue normalement pour les autres articles.</span></label>`}
+    ${a || !RESEAUX ? "" : `<fieldset class="al-canaux"><legend>Publier aussi MAINTENANT sur les réseaux de la commune</legend>
+      ${CANAUX.map(c => `<label class="al-coche"><input type="checkbox" name="canal" value="${c[0]}" checked> ${c[1]}</label>`).join("")}
+      <p class="petit">Sans validation par mail, texte tel quel. Décochez un réseau pour ne pas y publier. Les alertes ne passent jamais par le circuit habituel des actualités : pas de double publication, et ce circuit continue normalement pour les autres articles.</p></fieldset>`}
     <div class="al-apercu" data-apercu></div>
     <p class="al-msg ko" data-erreur hidden></p>
-    <button type="submit" class="al-publier">${a ? "Enregistrer les changements" : "Publier sur le site et dans l'appli"}</button>
+    <button type="submit" class="al-publier"></button>
   </form>`;
   const f = ZONE.querySelector("form"); let niveau = ed.niveau;
   const apercu = () => {
@@ -92,17 +95,23 @@ function formulaire(a) {
     if (t[3]) { f.titre.value = t[3]; f.message.value = t[4]; } if (t[2]) choisirNiveau(t[2]); apercu();
   });
   f.titre.oninput = f.message.oninput = apercu;
+  // Bouton Publier : liste les canaux où l'alerte part tout de suite.
+  const canauxCoches = () => [...f.querySelectorAll("[name=canal]:checked")].map(x => x.value);
+  const libelle = () => a ? "Enregistrer les changements"
+    : "Publier : site, appli" + canauxCoches().map(v => ", " + CANAUX.find(c => c[0] === v)[1]).join("");
+  const majBouton = () => { f.querySelector("[type=submit]").textContent = libelle(); };
+  f.querySelectorAll("[name=canal]").forEach(x => x.onchange = majBouton); majBouton();
   f.querySelector("[data-retour]").onclick = () => liste();
   f.onsubmit = async e => {
     e.preventDefault();
     const err = f.querySelector("[data-erreur]"), btn = f.querySelector("[type=submit]");
-    const d = { code: CODE, titre: f.titre.value.trim(), message: f.message.value.trim(), niveau, fin: f.fin.value, diffuser: !!(f.diffuser && f.diffuser.checked) };
+    const d = { code: CODE, titre: f.titre.value.trim(), message: f.message.value.trim(), niveau, fin: f.fin.value, diffuser: canauxCoches() };
     if (a) d.id = a.id;
     const manque = !niveau ? "Choisissez un niveau." : d.titre.length < 4 ? "Donnez un titre à l'alerte." : !d.message ? "Écrivez le message pour les habitants." : "";
     if (manque) { err.hidden = false; err.textContent = manque; return; }
     btn.disabled = true; btn.textContent = "Publication…"; err.hidden = true;
     try { const r = await appel("alerte_publier", d); liste(r.message); }
-    catch (x) { btn.disabled = false; btn.textContent = a ? "Enregistrer les changements" : "Publier sur le site et dans l'appli"; err.hidden = false; err.textContent = x.message; }
+    catch (x) { btn.disabled = false; btn.textContent = libelle(); err.hidden = false; err.textContent = x.message; }
   };
   apercu(); ZONE.scrollTop = 0; f.titre.focus();
 }
