@@ -1,0 +1,26 @@
+{
+  "maj": "2026-12-13T17:45:59.090Z",
+  "source": "tribe",
+  "evenements": [
+    {
+      "titre": "ACCA-MATINÉE TERRINE",
+      "debut": "2026-12-13T08:00",
+      "fin": "2026-12-13T13:00",
+      "lieu": "",
+      "resume": "",
+      "lien": "https://www.mairie-albon.fr/event/acca-matinee-terrine/",
+      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/6d986c39-9313-42a0-ad18-1ec67d7a00e0-276x300.jpg",
+      "source": "site"
+    },
+    {
+      "titre": "Classes en 7",
+      "debut": "2027-05-29",
+      "fin": "2027-05-29",
+      "lieu": "Salle des Fêtes Albon",
+      "resume": "📅 Réservez votre date : La Classe en 7 fête son événement ! Avis à tous les conscrits et amis de la Classe en 7 ! 🥳 Le grand moment approche ! Bloquez dès maintenant la date dans vos agendas pour…",
+      "lien": "https://www.mairie-albon.fr/event/clzsses-en-7/",
+      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/10/Capture-decran-2026-10-21-111848-212x300.png",
+      "source": "site"
+    }
+  ]
+}
