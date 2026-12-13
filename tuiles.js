@@ -10,9 +10,12 @@ export const ICONES = {
   meteo: I('<circle cx="9" cy="9" r="3.5"/><path d="M9 2v1.5M2 9h1.5M4 4l1 1M14 4l-1 1"/><path d="M10 20h8a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A3 3 0 0 0 10 20z"/>'),
   question: I('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'),
   site: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
-  collecte: I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
-  agenda: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 13.5h.01M12 13.5h.01M17 13.5h.01M7 17.5h.01M12 17.5h.01" stroke-width="2.6"/>'),
-  gestion: I('<path d="M3 9l9-5 9 5M4 9h16M5 20h14M3 21h18M6 11v7M10 11v7M14 11v7M18 11v7"/>'),
+  /* Conteneur de tri : le couvercle s'ouvre et se referme doucement (animation CSS « couvercle » dans index.html). */
+  collecte: I('<g class="couvercle"><path d="M3.5 7.2h17v2.3h-17z"/><path d="M10 5.6h4"/></g><path d="M5 9.5h14l-1.3 10h-11.4z"/><path d="M9 13h6"/><circle cx="8" cy="21" r="1.2"/><circle cx="16" cy="21" r="1.2"/>'),
+  /* Agenda en couleurs (ne prend pas la couleur du texte). */
+  agenda: `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5" fill="#fff"/><path d="M3 7a2.5 2.5 0 0 1 2.5-2.5h13A2.5 2.5 0 0 1 21 7v3H3z" fill="#E5484D"/><rect x="7" y="2.5" width="2" height="4.2" rx="1" fill="#F4F1EA"/><rect x="15" y="2.5" width="2" height="4.2" rx="1" fill="#F4F1EA"/><circle cx="7.5" cy="13.6" r="1.4" fill="#2E9E5B"/><circle cx="12" cy="13.6" r="1.4" fill="#E8B000"/><circle cx="16.5" cy="13.6" r="1.4" fill="#2F80ED"/><circle cx="7.5" cy="17.6" r="1.4" fill="#9B51E0"/><circle cx="12" cy="17.6" r="1.4" fill="#F2994A"/><rect x="14.6" y="15.7" width="3.8" height="3.8" rx="1" fill="#E5484D"/></svg>`,
+  /* Salle Mendès-France d'Albon : grand toit en pente qui avance, façade vitrée. */
+  gestion: I('<path d="M1.5 12.5L16.5 5l6 4"/><path d="M4 11.3V20M21 8.3V20M1.5 20h21"/><path d="M10 8.3V20M14 7.2V20M18 6.5V20M10 13.5h11"/>'),
   cadenas: I('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   qr: I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/>'),
   fleche: I('<path d="M9 6l6 6-6 6"/>'),

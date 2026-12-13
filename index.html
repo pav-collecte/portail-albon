@@ -76,6 +76,9 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .bascule button { appearance: none; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 32px; min-width: 52px; padding: 0 12px; border-radius: 999px; cursor: pointer; }
 .bascule button[aria-pressed="true"] { background: var(--brand); color: #fff; }
 .vide { color: var(--muted); padding: 10px 0 2px; }
+.couvercle { transform-box: fill-box; transform-origin: 0% 100%; animation: couvercle 4.5s ease-in-out infinite; }
+@keyframes couvercle { 0%, 55%, 100% { transform: none; } 68%, 82% { transform: rotate(-32deg); } }
+@media (prefers-reduced-motion: reduce) { .couvercle { animation: none; } }
 .petit { font-size: 13px; margin: 0; } .clair { color: #fff; opacity: .9; }
 /* Faire connaître */
 .btn-qr { appearance: none; background: var(--surface); border: 2px solid var(--brand); color: var(--brand); border-radius: 18px; min-height: 52px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
