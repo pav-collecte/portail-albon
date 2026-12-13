@@ -53,7 +53,7 @@ async function demarrer() {
   nouvelles.afficher($("#nouvelles"), await nouvelles.lire(conf, demo));
 
   // Espace équipe
-  $("#porte .pastille").innerHTML = ICONES.cadenas; $("#porte .chevron").innerHTML = ICONES.fleche;
+  
   equipe.codeAdresse();
   equipe.brancherPorte($("#porte"), $("#outils"));
   equipe.afficher($("#outils"), $("#porte"));

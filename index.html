@@ -49,12 +49,10 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .tuile.accent .pastille { background: var(--cadre); }
 .tuile-txt { font-size: 16px; font-weight: 700; line-height: 1.2; }
 /* Espace équipe */
-.porte { background: var(--brand); color: #fff; border-radius: 18px; }
-.porte-btn { appearance: none; border: 0; background: none; color: inherit; width: 100%; text-align: left; padding: 16px 18px; display: flex; align-items: center; gap: 14px; cursor: pointer; }
-.porte .pastille { background: rgba(255,255,255,.14); color: var(--cadre); }
-.porte-btn b { display: block; font-size: 16px; } .porte-btn small { font-size: 13px; opacity: .85; }
-.porte-btn .chevron { margin-left: auto; display: flex; }
-.porte form { padding: 0 18px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.porte { text-align: center; }
+/* Accès équipe volontairement discret : un petit lien, rien qui attire l'œil d'un habitant. */
+.porte-btn { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; text-decoration: underline; padding: 8px 12px; min-height: 36px; cursor: pointer; opacity: .8; }
+.porte form { margin-top: 6px; padding: 14px 16px; background: var(--brand); color: #fff; border-radius: 16px; display: flex; flex-wrap: wrap; gap: 8px; text-align: left; }
 .porte label { width: 100%; font-size: 13px; opacity: .9; }
 .porte input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; color: var(--ink); text-transform: uppercase; letter-spacing: .05em; }
 .porte form button { min-height: 44px; border-radius: 12px; border: 0; padding: 0 16px; background: var(--cadre); color: var(--ink); font-weight: 700; cursor: pointer; }
@@ -72,6 +70,12 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .reserve { display: flex; align-items: center; gap: 8px; margin: -12px -12px 2px; padding: 9px 14px; border-radius: 15px 15px 0 0; background: var(--cadre); color: var(--ink); font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .reserve svg { flex: none; }
 .pied-installer { appearance: none; border: 0; background: none; padding: 6px; margin-top: 2px; font: inherit; font-size: 12px; color: var(--brand); text-decoration: underline; cursor: pointer; }
+.dates-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dates-tete .carte-titre { margin: 0; }
+.bascule { flex: none; display: flex; background: var(--bg); border-radius: 999px; padding: 3px; }
+.bascule button { appearance: none; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 32px; min-width: 52px; padding: 0 12px; border-radius: 999px; cursor: pointer; }
+.bascule button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.vide { color: var(--muted); padding: 10px 0 2px; }
 .petit { font-size: 13px; margin: 0; } .clair { color: #fff; opacity: .9; }
 /* Faire connaître */
 .btn-qr { appearance: none; background: var(--surface); border: 2px solid var(--brand); color: var(--brand); border-radius: 18px; min-height: 52px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
@@ -138,15 +142,12 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
   <div class="demo" id="demo" hidden>Démonstration : données d'exemple. Codes DEMO-ELU ou DEMO-AGENT.</div>
   <main>
     <section class="carte" id="nouvelles" aria-label="Dernières nouvelles" hidden></section>
-    <h2 class="rubrique" id="rubrique-habitants">Pour les habitants</h2>
+    <h2 class="rubrique" id="rubrique-habitants" hidden>Pour les habitants</h2>
     <nav class="grille" id="tuiles" aria-label="Services aux habitants"></nav>
     <section class="outils" id="outils" aria-label="Mes outils" hidden></section>
+    <button type="button" class="btn-qr" id="btn-qr"><span class="ico"></span>Faire connaître l'appli (QR code)</button>
     <section class="porte" id="porte">
-      <button type="button" class="porte-btn" data-ouvrir>
-        <span class="pastille"></span>
-        <span><b>Espace équipe</b><small>Agents, élus, gestionnaire : saisir mon code</small></span>
-        <span class="chevron"></span>
-      </button>
+      <button type="button" class="porte-btn" data-ouvrir>Espace équipe</button>
       <form hidden>
         <label for="code">Votre code d'accès (reçu de la mairie)</label>
         <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
@@ -154,7 +155,6 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
         <p data-msg aria-live="polite"></p>
       </form>
     </section>
-    <button type="button" class="btn-qr" id="btn-qr"><span class="ico"></span>Faire connaître l'appli (QR code)</button>
   </main>
   <p class="pied">Appli de la commune · sans compte, sans publicité<br><button type="button" class="pied-installer" id="pied-installer" hidden>Installer l'appli sur cet appareil</button></p>
 </div>

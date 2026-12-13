@@ -24,7 +24,8 @@ export async function repondre({ action, code }) {
   if (action === "portail_entrer" || action === "portail_dates") {
     if (!p) return { ok: false, message: "Code inconnu. Vérifiez-le ou demandez-le à la mairie." };
     const dates = p.droits.includes("agenda") ? [{ debut: jour(3), titre: "Conseil municipal" }, { debut: jour(5).slice(0, 10), journee: true, titre: "Journée citoyenne" }, { debut: jour(8), titre: "Arbre de Noël de l'école" }] : [];
-    return Object.assign({ ok: true, dates }, p);
+    const dates_tous = p.droits.includes("agenda") ? [{ debut: jour(1), titre: "Permanence du maire" }, { debut: jour(2), titre: "Commission travaux" }, dates[0]] : [];
+    return Object.assign({ ok: true, dates, dates_tous }, p);
   }
   return { ok: false, message: "Action inconnue : " + action };
 }

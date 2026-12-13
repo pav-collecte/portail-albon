@@ -26,15 +26,19 @@ export function codeAdresse() {
 const lienOutil = (url, code) => url + (url.includes("#") ? "&" : "#") + "code=" + encodeURIComponent(code) + "&portail=1";
 const CADENAS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
 
+/* Titre « Pour les habitants » : seulement quand le bloc de l'équipe est affiché (pour un habitant, il va de soi). */
+const rubrique = v => { const r = document.getElementById("rubrique-habitants"); if (r) r.hidden = !v; };
+
 export async function afficher(el, porte) {
   const code = lire();
-  if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; return; }
+  if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false); return; }
   porte.hidden = true;
   el.hidden = false; el.innerHTML = `<p class="petit clair">Ouverture de vos outils…</p>`;
   let p;
   try { p = await appel("portail_entrer", { code }); }
   catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
-  if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; return; }
+  if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; rubrique(false); return; }
+  rubrique(true);
   const outils = outilsVisibles(CONF, p.droits);
   el.innerHTML = `<p class="reserve">${CADENAS}Réservé aux élus et agents</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
@@ -43,7 +47,7 @@ export async function afficher(el, porte) {
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { ecrire(null); afficher(el, porte); };
-  if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p.dates);
+  if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p);
 }
 
 /* Dates « naïves » du serveur (AAAA-MM-JJ ou AAAA-MM-JJTHH:MM, heure de la mairie) : lues sans conversion de fuseau. */
@@ -53,14 +57,28 @@ function quand(x) {
   const j = d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   return [j.charAt(0).toUpperCase() + j.slice(1), x.journee || !m[4] ? "journée" : (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : "")];
 }
-async function dates(el, code, deja) {
-  let l = deja;
-  if (!Array.isArray(l)) { try { l = ((await appel("portail_dates", { code })) || {}).dates; } catch { return; } }
-  l = (l || []).slice(0, 3); if (!l.length) return;
-  const f = (d, x) => quand(x);
-  el.hidden = false;
-  el.innerHTML = `<h2 class="carte-titre">Mes prochaines dates</h2>` + l.map(x => { const [j, h] = f(x.debut, x);
-    return `<a class="ligne" href="${esc(lienOutil(CONF.outils.agenda, code))}"><span class="ligne-quand"><b>${esc(j)}</b><span>${esc(h)}</span></span><span class="ligne-txt">${esc(x.titre)}</span></a>`; }).join("");
+/* « Mes prochaines dates » : interrupteur Moi / Tous (choix gardé sur l'appareil).
+ * Moi = mes événements (participant·e ou auteur·e) ; Tous = tous les événements que je peux voir dans l'Agenda. */
+const CLE_VUE = "pav-portail-dates-vue";
+async function dates(el, code, rep) {
+  let r = rep;
+  if (!r || !Array.isArray(r.dates)) { try { r = (await appel("portail_dates", { code })) || {}; } catch { return; } }
+  const listes = { moi: (r.dates || []).slice(0, 3), tous: Array.isArray(r.dates_tous) ? r.dates_tous.slice(0, 3) : null };
+  if (!listes.moi.length && !(listes.tous && listes.tous.length)) return;
+  let vue = "moi"; try { if (listes.tous && localStorage.getItem(CLE_VUE) === "tous") vue = "tous"; } catch {}
+  const lien = esc(lienOutil(CONF.outils.agenda, code));
+  const dessiner = () => {
+    const l = listes[vue] || [];
+    el.innerHTML = `<div class="dates-tete"><h2 class="carte-titre">${vue === "tous" ? "Prochaines dates" : "Mes prochaines dates"}</h2>`
+      + (listes.tous ? `<div class="bascule" role="group" aria-label="Quels événements">`
+        + `<button type="button" data-vue="moi" aria-pressed="${vue === "moi"}">Moi</button><button type="button" data-vue="tous" aria-pressed="${vue === "tous"}">Tous</button></div>` : "")
+      + `</div>`
+      + (l.length ? l.map(x => { const [j, h] = quand(x);
+          return `<a class="ligne" href="${lien}"><span class="ligne-quand"><b>${esc(j)}</b><span>${esc(h)}</span></span><span class="ligne-txt">${esc(x.titre)}</span></a>`; }).join("")
+        : `<p class="petit vide">${vue === "moi" ? "Rien de prévu pour vous dans les semaines qui viennent." : "Rien de prévu dans les semaines qui viennent."}</p>`);
+    el.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { vue = b.dataset.vue; try { localStorage.setItem(CLE_VUE, vue); } catch {} dessiner(); });
+  };
+  el.hidden = false; dessiner();
 }
 
 /* Formulaire de code (bouton « Espace équipe »). */
