@@ -74,7 +74,7 @@ function formulaire(a) {
     <label>Titre (court)<input name="titre" maxlength="140" required value="${esc(ed.titre)}"></label>
     <label>Message et consignes pour les habitants<textarea name="message" rows="5" maxlength="3000" required>${esc(ed.message)}</textarea></label>
     <label>Fin automatique<input type="datetime-local" name="fin" value="${esc(ed.fin)}"></label>
-    ${a || !RESEAUX ? "" : `<label class="al-coche"><input type="checkbox" name="diffuser"> Diffuser aussi sur les réseaux de la commune (Facebook, Instagram, PanneauPocket), texte tel quel</label>`}
+    ${a || !RESEAUX ? "" : `<label class="al-coche"><input type="checkbox" name="diffuser"> <span><b>Publier aussi MAINTENANT sur Facebook, Instagram et PanneauPocket</b><br>Sans validation par mail, texte tel quel. Les alertes ne passent jamais par le circuit habituel des actualités : pas de double publication, et ce circuit continue normalement pour les autres articles.</span></label>`}
     <div class="al-apercu" data-apercu></div>
     <p class="al-msg ko" data-erreur hidden></p>
     <button type="submit" class="al-publier">${a ? "Enregistrer les changements" : "Publier sur le site et dans l'appli"}</button>
