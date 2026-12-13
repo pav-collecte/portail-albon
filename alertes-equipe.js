@@ -54,9 +54,9 @@ async function liste(message) {
   ZONE.querySelectorAll("[data-modifier]").forEach(b => b.onclick = () => formulaire(LISTE.find(a => String(a.id) === b.dataset.modifier)));
   ZONE.querySelectorAll("[data-terminer]").forEach(b => b.onclick = async () => {
     if (b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = "Confirmer la fin"; b.classList.add("danger"); return; }
-    b.disabled = true; b.textContent = "Un instant…";
+    b.disabled = true; b.textContent = "Fin en cours…";
     try { const r = await appel("alerte_terminer", { code: CODE, id: +b.dataset.terminer }); liste(r.message); }
-    catch (e) { b.disabled = false; b.textContent = "Terminer"; alerteMsg(e.message); }
+    catch (e) { b.disabled = false; b.dataset.sur = ""; b.classList.remove("danger"); b.textContent = "Terminer"; alerteMsg(e.message); }
   });
   ZONE.scrollTop = 0;
 }
