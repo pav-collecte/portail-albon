@@ -28,24 +28,51 @@ function etapes() {
     + "<li>Ou ouvrez le menu du navigateur et choisissez <b>« Installer »</b>.</li>";
 }
 
+/* Android, hors de Chrome (fenêtre d'une autre appli, onglet intégré) : on rouvre le portail dans Chrome
+ * (lien intent://, repli sur l'adresse normale si Chrome manque), avec ?installer=1. Chrome partage la mémoire
+ * du site : le code de la personne y est déjà. Là, un seul appui ouvre la fenêtre d'installation d'Android. */
+const lienChrome = () => {
+  const u = new URL(location.href); u.searchParams.set("installer", "1"); u.hash = "";
+  return "intent://" + u.host + u.pathname + u.search + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="
+    + encodeURIComponent(u.href) + ";end";
+};
+const proposer = async ev => {
+  window.__installation = null;
+  try { ev.prompt(); const r = await ev.userChoice; return !!(r && r.outcome === "accepted"); } catch { return false; }
+};
+
 export function brancher(bandeau) {
   if (!bandeau || installe()) return;
+  const q = new URLSearchParams(location.search), demande = q.get("installer") === "1";
+  if (demande) { q.delete("installer"); const r = q.toString(); history.replaceState(null, "", location.pathname + (r ? "?" + r : "") + location.hash); }
   let t = 0; try { t = +localStorage.getItem(CLE) || 0; } catch {}
-  if (t && Date.now() - t < DELAI) return;
+  if (!demande && t && Date.now() - t < DELAI) return;
   bandeau.hidden = false;
-  const d = document.getElementById("installer");
+  const d = document.getElementById("installer"), zone = d.querySelector("[data-etapes]"), action = d.querySelector("[data-action]");
   const fermerAide = () => { d.hidden = true; };
   d.querySelector("[data-fermer]").onclick = fermerAide;
   d.onclick = e => { if (e.target === d) fermerAide(); };
+  const montrerEtapes = () => { action.hidden = true; zone.hidden = false; zone.innerHTML = etapes(); d.hidden = false; };
+  const fini = () => { bandeau.hidden = true; d.hidden = true; };
+
   bandeau.querySelector("[data-installer]").onclick = async () => {
     const ev = window.__installation;
-    if (ev) {
-      window.__installation = null;
-      try { ev.prompt(); const r = await ev.userChoice; if (r && r.outcome === "accepted") { bandeau.hidden = true; return; } } catch {}
-    }
-    d.querySelector("[data-etapes]").innerHTML = etapes();
-    d.hidden = false;
+    if (ev) { if (await proposer(ev)) fini(); return; }
+    if (android && !demande) { location.href = lienChrome(); return; }
+    montrerEtapes();
   };
   bandeau.querySelector("[data-masquer]").onclick = () => { try { localStorage.setItem(CLE, String(Date.now())); } catch {} bandeau.hidden = true; };
-  addEventListener("appinstalled", () => { bandeau.hidden = true; d.hidden = true; });
+  addEventListener("appinstalled", fini);
+
+  /* Arrivée dans Chrome par ce lien : la fenêtre « Installer maintenant » s'ouvre d'elle-même ;
+   * Android exige ensuite un appui (le bouton), puis sa propre confirmation. */
+  if (demande) {
+    zone.hidden = true; action.hidden = false; d.hidden = false;
+    const b = action.querySelector("button"), msg = action.querySelector("p");
+    b.disabled = true; msg.textContent = "Préparation…";
+    const pret = () => { b.disabled = false; msg.textContent = "Touchez le bouton, puis confirmez « Installer »."; };
+    if (window.__installation) pret(); else addEventListener("beforeinstallprompt", () => setTimeout(pret, 0), { once: true });
+    setTimeout(() => { if (b.disabled) montrerEtapes(); }, 5000);
+    b.onclick = async () => { const ev = window.__installation; if (ev && await proposer(ev)) fini(); else if (!ev) montrerEtapes(); };
+  }
 }
