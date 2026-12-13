@@ -39,10 +39,14 @@ async function demarrer() {
   installation.brancher($("#bandeau-installer"), $("#pied-installer"));
   fetch("version.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => { const n = v && /^[\w.-]{1,40}$/.test(v.version || "") ? v.version.replace(/^pilote-/, "") : ""; if (n) $(".pied").firstChild.textContent += " · version " + n; }).catch(() => {});
 
-  // Tuiles habitants
+  // Tuiles habitants. Site de la mairie : « Web » + son adresse (ex. « Web mairie-albon.fr », demande de sixtine).
+  const titreTuile = t => {
+    if (t.id === "site") { try { return "Web<br>" + esc(new URL(conf.habitants.site).hostname.replace(/^www\./, "")); } catch {} }
+    return esc(t.titre);
+  };
   $("#tuiles").innerHTML = habitantsVisibles(conf).map(t =>
     `<a class="tuile${t.accent ? " accent" : ""}" data-id="${t.id}" href="${esc(conf.habitants[t.id])}"${/^https:/.test(conf.habitants[t.id]) ? ' target="_blank" rel="noopener"' : ""}>`
-    + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${esc(t.titre)}</span></a>`).join("");
+    + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}</span></a>`).join("");
 
   // Poser une question : chatbot de la mairie dans le portail (si réglé), sinon le lien de la tuile.
   const tq = document.querySelector('#tuiles a[data-id="question"]');

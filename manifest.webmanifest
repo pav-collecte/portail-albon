@@ -55,8 +55,8 @@
       ]
     },
     {
-      "name": "Site de la mairie",
-      "short_name": "Site",
+      "name": "Site web de la mairie",
+      "short_name": "Web",
       "url": "./?ouvrir=site&app=1",
       "icons": [
         {
