@@ -5,7 +5,7 @@
     "accroche": "Tous les services de la commune, au même endroit.",
     "couleur": "#1F3A2E",
     "couleur_cadre": "#E8B000",
-    "adresse": "https://pav-collecte.github.io/portail-albon/",
+    "adresse": "https://appli.mairie-albon.fr/",
     "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-portail"
   },
   "habitants": {
