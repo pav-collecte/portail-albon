@@ -29,7 +29,7 @@ const finLisible = f => { const m = String(f || "").match(/^(\d{4})-(\d{2})-(\d{
   const d = new Date(+m[1], +m[2] - 1, +m[3]); return "jusqu'au " + d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " " + (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : ""); };
 
 const CANAUX = [["facebook", "Facebook"], ["instagram", "Instagram"], ["panneaupocket", "PanneauPocket"]];
-let CODE = "", FEN = null, ZONE = null, LISTE = [], RESEAUX = false;
+let CODE = "", FEN = null, ZONE = null, LISTE = [], RESEAUX = false, CONNUE = false, SERVI = false;
 
 export function ouvrir(code, reseaux) {
   CODE = code; RESEAUX = !!reseaux; FEN = document.getElementById("fen-alertes"); ZONE = FEN.querySelector("[data-zone]");
@@ -43,8 +43,21 @@ export function ouvrir(code, reseaux) {
   // Affichage immédiat de la dernière liste connue sur cet appareil, puis mise à jour par le serveur
   // (qui renvoie aussi le droit de diffuser sur les réseaux : pas d'appel en plus).
   const memo = lireMemo();
+  CONNUE = !!memo; SERVI = false;
   if (memo) { LISTE = memo.alertes || []; if (typeof memo.reseaux === "boolean") RESEAUX = RESEAUX || memo.reseaux; dessiner("", true); }
+  else { dessiner("", true); publiques(); }   // première ouverture sur cet appareil : copie publique, servie tout de suite
   liste();
+}
+
+/* Première ouverture : alertes.json (la copie publiée pour les habitants, sur le même site que l'appli) s'affiche
+ * en attendant le serveur. Elle peut avoir jusqu'à 5 minutes de retard : Modifier et Terminer restent grisés
+ * jusqu'à la réponse du serveur, qui la remplace. « + Nouvelle alerte » est utilisable tout de suite. */
+async function publiques() {
+  let j = null;
+  try { j = await fetch("alertes.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null); } catch { j = null; }
+  if (!j || !Array.isArray(j.alertes) || SERVI || FEN.querySelector("form.al-form")) return;   // serveur déjà arrivé, ou formulaire ouvert
+  LISTE = j.alertes.filter(a => a && a.titre && LIBELLE[a.niveau]).map(a => ({ id: a.id, titre: a.titre, niveau: a.niveau, fin: a.fin || "", lien: a.lien, date: a.date, copie: true }));
+  CONNUE = true; dessiner("", true);
 }
 
 const CLE_MEMO = () => "pav-alertes-equipe-" + location.hostname;
@@ -58,7 +71,7 @@ async function liste(message) {
   let r;
   try { r = await appel("alertes_liste", { code: CODE }); }
   catch (e) { if (deja) { const m = ZONE.querySelector("[data-maj]"); if (m) { m.hidden = false; m.textContent = e.message; } } else ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
-  LISTE = r.alertes || [];
+  LISTE = r.alertes || []; SERVI = CONNUE = true;
   if (typeof r.reseaux === "boolean") RESEAUX = r.reseaux;
   ecrireMemo({ alertes: LISTE, reseaux: RESEAUX });
   if (FEN.querySelector("form.al-form")) return;   // formulaire ouvert pendant la mise à jour : on ne l'écrase pas
@@ -71,9 +84,9 @@ function dessiner(message, enAttente) {
     + `<button type="button" class="al-nouvelle" data-nouvelle>+ Nouvelle alerte</button>`
     + `<h3 class="al-rub">En cours sur le site et dans l'appli</h3>`
     + (LISTE.length ? LISTE.map(a => `<div class="al-carte"><span class="al-badge niv-${esc(a.niveau)}">${esc(LIBELLE[a.niveau] || "")}</span>`
-      + `<b>${esc(a.titre)}</b><span class="petit">${esc(finLisible(a.fin))}${a.diffusion ? " · réseaux : " + esc(a.diffusion) : ""}</span>`
+      + `<b>${esc(a.titre)}</b><span class="petit">${a.copie && !a.fin ? "" : esc(finLisible(a.fin))}${a.diffusion ? " · réseaux : " + esc(a.diffusion) : ""}</span>`
       + `<div class="al-actions"><button type="button" data-modifier="${a.id}"${enAttente ? " disabled" : ""}>Modifier</button><button type="button" data-terminer="${a.id}"${enAttente ? " disabled" : ""}>Terminer</button></div></div>`).join("")
-      : `<p class="petit al-aide">${enAttente ? "" : "Aucune alerte en cours."}</p>`)
+      : `<p class="petit al-aide">${enAttente && !CONNUE ? "" : "Aucune alerte en cours."}</p>`)
     + `<p class="petit al-aide">Une alerte publiée ici va dans la rubrique « Alerte » du site, puis dans l'appli des habitants (5 minutes au plus). Elle disparaît d'elle-même à sa date de fin.</p>`;
   ZONE.querySelector("[data-nouvelle]").onclick = () => formulaire();
   ZONE.querySelectorAll("[data-modifier]").forEach(b => b.onclick = () => formulaire(LISTE.find(a => String(a.id) === b.dataset.modifier)));
