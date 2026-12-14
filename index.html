@@ -197,6 +197,56 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .al-badge.niv-orange, .al-niveaux .niv-orange { background: #FFE8D4; border-color: #F3B27A; color: #6B2E00; }
 .al-badge.niv-rouge, .al-niveaux .niv-rouge { background: #FBE3E1; border-color: #E7A39E; color: #6B1410; }
 .al-apercu { display: flex; flex-direction: column; gap: 6px; }
+/* Signaler un problème (signaler.js) et écran Signalements de l'équipe (signalements-equipe.js) */
+.tuile.signaler { grid-column: 1 / -1; min-height: 84px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; background: #C2410C; color: #fff; }
+.tuile.signaler .pastille { background: rgba(255,255,255,.18); color: #fff; } .tuile.signaler .tuile-txt { font-size: 17px; }
+.tuile.signaler small { display: block; font-size: 13px; font-weight: 400; opacity: .92; }
+.mes-sig { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; grid-column: 1 / -1; justify-self: start; min-height: 36px; padding: 0 4px; cursor: pointer; }
+#fen-signal, #fen-signalements { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); }
+#fen-signal .feuille, #fen-signalements .feuille { max-width: 30rem; height: min(780px, 94%); animation: apparait .18s ease-out; }
+.sg-tete { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 14px; padding: 10px; }
+.sg-vignette { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
+.sg-ou { display: flex; flex-direction: column; gap: 2px; font-size: 15px; } .sg-ou .petit { color: var(--muted); }
+.sg-q { margin: 4px 0 0; font-size: 17px; }
+.sg-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sg-cat { min-height: 64px; border: 0; border-radius: 14px; background: var(--surface); color: var(--brand); font: 700 15px/1.2 var(--font); box-shadow: 0 1px 2px rgba(0,0,0,.1); cursor: pointer; padding: 6px 10px; }
+.sg-cat:active, .sg-cat[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.actus-liste label.petit { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+.actus-liste textarea, .actus-liste input:not([type=checkbox]) { min-height: 44px; border: 1px solid #CFC8B8; border-radius: 10px; padding: 10px 12px; font: 400 15px/1.35 var(--font); background: #fff; color: var(--ink); }
+.sg-rgpd { font-size: 12px; }
+.sg-merci { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 16px 4px; } .sg-merci h3 { margin: 0; font-size: 22px; }
+.sg-prevenir { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; background: var(--surface); border-radius: 14px; padding: 12px; }
+.second { min-height: 44px; border: 2px solid var(--brand); background: var(--surface); color: var(--brand); border-radius: 12px; font: 700 15px/1 var(--font); cursor: pointer; padding: 0 14px; }
+.sg-fin { display: flex; gap: 10px; width: 100%; } .sg-fin > * { flex: 1; }
+.sg-ligne { display: flex; gap: 10px; align-items: center; background: var(--surface); border-radius: 14px; padding: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.sg-bouton { appearance: none; border: 0; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.sg-photos { display: flex; gap: 3px; flex: none; } .sg-photos img { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; background: var(--line); }
+.sg-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; } .sg-txt .petit { color: var(--muted); }
+.sg-mot { font-size: 13px; color: var(--ink); font-style: italic; }
+.sg-etat { flex: none; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #E7F0FB; color: #123C6E; max-width: 7.5rem; text-align: center; }
+.sg-etat.et-encours { background: #FFE8D4; color: #6B2E00; } .sg-etat.et-regle { background: #DCEFE2; color: #17482A; }
+.sg-etat.et-transmis, .sg-etat.et-refuse { background: #ECEAE4; color: #3B4740; } .sg-etat.et-attente { background: #FFF6D1; color: #5C4400; }
+.sg-lien { color: var(--brand); align-self: flex-start; }
+.actus-liste label.sg-coche { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; font-weight: 400; } .sg-coche input { width: 20px; height: 20px; flex: none; margin: 0; }
+.sg-prio { align-self: flex-start; display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #ECEAE4; color: #3B4740; }
+.sg-prio.haute { background: #FFE8D4; color: #8A3A00; } .sg-prio.urgente { background: #B3261E; color: #fff; }
+.sg-onglets { align-self: stretch; } .sg-onglets button { flex: 1; }
+.sg-carte { height: 380px; border-radius: 14px; overflow: hidden; background: #E6ECD9; }
+.sg-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); } .sg-legende span { display: inline-flex; align-items: center; gap: 6px; } .sg-legende .sg-m { transform: scale(.7); }
+.sg-m { display: inline-block; width: 20px; height: 20px; box-sizing: border-box; }
+.sg-m-normal { border-radius: 50%; background: #1E5AA8; border: 3px solid #fff; box-shadow: 0 0 0 1px #1E5AA8; }
+.sg-m-urgent { border-radius: 50%; background: #D3261E; border: 3px solid #fff; box-shadow: 0 0 0 1px #D3261E; animation: sg-clignote 1s ease-in-out infinite; }
+.sg-m-haute { width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 21px solid #E8590C; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #8A3A00); }
+.sg-m-regle { border-radius: 50%; background: #2E7D4F; border: 3px solid #fff; box-shadow: 0 0 0 1px #2E7D4F; opacity: .8; }
+.sg-m-encours:not(.sg-m-haute) { border-style: dashed; border-color: #FFD8C2; }
+@keyframes sg-clignote { 50% { opacity: .25; transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .sg-m-urgent { animation: none; } }
+.sg-fiche-photo img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 14px; background: var(--line); display: block; }
+.sg-fiche-info { display: flex; flex-direction: column; gap: 4px; font-size: 15px; } .sg-fiche-info .petit { color: var(--muted); }
+.sg-actions { display: flex; flex-direction: column; gap: 8px; }
+.sg-a { min-height: 48px; border: 0; border-radius: 12px; font: 700 15px/1 var(--font); cursor: pointer; }
+.sg-a.encours { background: #C2410C; color: #fff; } .sg-a.regle { background: #2E7D4F; color: #fff; } .sg-a.transmis { background: #ECEAE4; color: #3B4740; }
+.sg-a.refuse { background: #fff; color: #9B1C1C; border: 1px solid #E3C4C4; } .sg-a[disabled] { opacity: .6; }
 </style>
 <script>/* Fenêtre d'installation du système (Chrome, Edge, Android) : captée dès le chargement, proposée par le bouton « Installer ». */
 window.__installation = null;
@@ -265,6 +315,18 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
 <div class="voile" id="fen-alertes" hidden role="dialog" aria-modal="true" aria-label="Alertes de la commune (équipe)">
   <div class="feuille chat">
     <div class="chat-tete"><h2>Alertes</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
+    <div class="actus-liste" data-zone></div>
+  </div>
+</div>
+<div class="voile" id="fen-signal" hidden role="dialog" aria-modal="true" aria-label="Signaler un problème">
+  <div class="feuille chat">
+    <div class="chat-tete"><h2>Signaler un problème</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
+    <div class="actus-liste" data-zone></div>
+  </div>
+</div>
+<div class="voile" id="fen-signalements" hidden role="dialog" aria-modal="true" aria-label="Signalements des habitants (équipe)">
+  <div class="feuille chat">
+    <div class="chat-tete"><h2>Signalements</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
     <div class="actus-liste" data-zone></div>
   </div>
 </div>

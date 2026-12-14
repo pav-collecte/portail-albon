@@ -1,8 +1,8 @@
 /* Données de démonstration (adresse avec « demo », ou aucun serveur configuré). Rien n'est envoyé.
  * Codes : DEMO-ELU (Collecte, Agenda, Salles), DEMO-AGENT (Collecte seulement). */
 const PERSONNES = {
-  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles", "alertes", "alertes_reseaux"] },
-  "DEMO-AGENT": { nom: "Paul", role: "agent", droits: ["collecte"] },
+  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles", "alertes", "alertes_reseaux", "signalements"] },
+  "DEMO-AGENT": { nom: "Paul", role: "agent", droits: ["collecte", "signalements"] },
 };
 const p2 = n => String(n).padStart(2, "0");
 /* Date « naïve » (heure de la mairie, sans fuseau), comme le serveur : AAAA-MM-JJTHH:MM. */
@@ -55,4 +55,39 @@ export async function repondre({ action, code }) {
     return { ok: true, message: "Démonstration : alerte publiée (rien n'est envoyé)." };
   }
   return { ok: false, message: "Action inconnue : " + action };
+}
+
+/* Signalements (démonstration) : rien n'est envoyé, l'état vit le temps de la page. */
+const VIGN = c => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="${c}"/><ellipse cx="190" cy="170" rx="70" ry="24" fill="#222"/></svg>`);
+const ilya = h => new Date(Date.now() - h * 3600000).toISOString();
+const SIG = [
+  { id: "0142", date: ilya(.1), categorie: "route", nom: "Route, trottoir", lat: 45.2449, lon: 4.8603, precision: 6, adresse: "Rue du Lavoir", commentaire: "Trou profond", etat: "recu", compteur: 1, priorite: "normale", vignette: VIGN("#5a6067") },
+  { id: "0139", date: ilya(20), categorie: "eclairage", nom: "Éclairage", lat: 45.2465, lon: 4.8571, precision: 9, adresse: "Place de l'Église", commentaire: "", etat: "recu", compteur: 5, priorite: "urgente", vignette: VIGN("#39424d"), email: true },
+  { id: "0137", date: ilya(48), categorie: "depot", nom: "Dépôt sauvage", lat: 45.2401, lon: 4.8655, precision: 12, adresse: "Chemin des Vignes", commentaire: "Gravats", etat: "encours", compteur: 3, priorite: "haute", vignette: VIGN("#6b5e4e"), par: "Paul" },
+  { id: "0130", date: ilya(200), categorie: "vegetation", nom: "Arbre, végétation", lat: 45.2490, lon: 4.8530, precision: 8, adresse: "RD 122", commentaire: "", etat: "transmis", transmis: "Département", compteur: 1, priorite: "normale", vignette: VIGN("#7a8b6a") },
+  { id: "0121", date: ilya(400), categorie: "route", nom: "Route, trottoir", lat: 45.2440, lon: 4.8610, precision: 5, adresse: "Rue du Lavoir", commentaire: "", etat: "regle", compteur: 2, priorite: "normale", vignette: VIGN("#5a6067") },
+];
+let NUM = 143;
+export async function repondreSignal(b) {
+  await new Promise(ok => setTimeout(ok, 400));
+  const equipe = ["signalements_liste", "signalement_photo", "signalement_maj"];
+  if (equipe.includes(b.action)) {
+    const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
+    if (!p) return { ok: false, message: "Code inconnu." };
+    if (b.action === "signalements_liste") return { ok: true, signalements: SIG };
+    const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
+    if (b.action === "signalement_photo") return { ok: true, photo: s.vignette };
+    Object.assign(s, { etat: b.etat, message: b.message, transmis: b.transmis || "", par: p.nom, maj: new Date().toISOString() });
+    return { ok: true, message: "Démonstration : état changé (l'habitant serait prévenu)." };
+  }
+  if (b.action === "signalement_envoyer") {
+    const proche = SIG.find(s => s.categorie === b.categorie && ["recu", "encours"].includes(s.etat) && b.lat && Math.hypot((s.lat - b.lat) * 111000, (s.lon - b.lon) * 78000) < 50);
+    if (proche) { proche.compteur++; proche.priorite = proche.compteur >= 5 ? "urgente" : proche.compteur >= 3 ? "haute" : "normale"; return { ok: true, id: proche.id, compteur: proche.compteur }; }
+    const id = String(NUM++).padStart(4, "0");
+    SIG.unshift({ id, date: new Date().toISOString(), categorie: b.categorie, nom: b.categorie, lat: b.lat, lon: b.lon, precision: b.precision, adresse: b.lieu || "", commentaire: b.commentaire, etat: "recu", compteur: 1, priorite: "normale", vignette: b.vignette });
+    return { ok: true, id, compteur: 1 };
+  }
+  if (b.action === "signalement_suivi") return { ok: true, signalements: SIG.filter(s => (b.ids || []).includes(s.id)).map(s => ({ id: s.id, etat: s.etat, message: s.message || "", transmis: s.transmis || "", compteur: s.compteur })) };
+  if (b.action === "signalement_prevenir") return { ok: true };
+  return { ok: false, message: "Action inconnue : " + b.action };
 }

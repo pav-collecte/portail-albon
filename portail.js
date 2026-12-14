@@ -9,6 +9,7 @@ import * as alertes from "./alertes.js";
 import * as equipe from "./equipe.js";
 import * as chat from "./chat.js";
 import * as installation from "./install.js";
+import * as signaler from "./signaler.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = s => document.querySelector(s);
@@ -19,6 +20,8 @@ async function demarrer() {
   let conf = {};
   try { conf = await fetch("config.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}); } catch { conf = {}; }
   const demo = /demo/i.test(location.search + location.hash) || conf.demo === true || !(conf.portail && conf.portail.endpoint);
+  // Démonstration : le module Signalements est visible avec ses données d'exemple (mock.js).
+  if (demo && !(conf.signalements && conf.signalements.endpoint)) conf.signalements = Object.assign({}, conf.signalements, { demo: true });
   serveur.regler(conf, demo);
   equipe.regler(conf);
 
@@ -51,10 +54,11 @@ async function demarrer() {
   // Actualités de la commune (nouvelles.json, écrit par n8n) : bandeau des 3 derniers titres + tuile « Actualités ».
   const actus = await nouvelles.lire(conf, demo), avenir = await nouvelles.lireAvenir(conf, demo);
   const voirActus = onglet => nouvelles.ouvrirListe(actus, conf.nouvelles && conf.nouvelles.page || (conf.habitants && conf.habitants.site), avenir, onglet);
-  const lienTuile = t => t.id === "actualites" ? "#actualites" : conf.habitants[t.id];
+  const lienTuile = t => t.id === "actualites" ? "#actualites" : t.id === "signaler" ? "#signaler" : conf.habitants[t.id];
   $("#tuiles").innerHTML = habitantsVisibles(conf, actus.length + avenir.length).map(t =>
-    `<a class="tuile${t.accent ? " accent" : ""}" data-id="${t.id}" href="${esc(lienTuile(t))}"${/^https:/.test(lienTuile(t)) ? ' target="_blank" rel="noopener"' : ""}>`
-    + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}</span></a>`).join("");
+    `<a class="tuile${t.accent ? " accent" : ""}${t.id === "signaler" ? " signaler" : ""}" data-id="${t.id}" href="${esc(lienTuile(t))}"${/^https:/.test(lienTuile(t)) ? ' target="_blank" rel="noopener"' : ""}>`
+    + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}${t.sous ? `<small>${esc(t.sous)}</small>` : ""}</span></a>`).join("");
+  brancherSignaler(conf, ouvrir);
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
   if (ta) ta.onclick = e => { e.preventDefault(); voirActus(); };
   // Pas de bandeau « Dernières nouvelles » en tête (décision de sixtine du 13/12) : seulement la tuile Actualités, qui ouvre la liste.
@@ -87,6 +91,26 @@ async function demarrer() {
   $("#partage [data-fermer]").onclick = () => { $("#partage").hidden = true; };
 
   if ("serviceWorker" in navigator && !demo) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+/* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
+ * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
+ * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
+function brancherSignaler(conf, ouvrir) {
+  const t = document.querySelector('#tuiles a[data-id="signaler"]');
+  if (!t) return;
+  t.onclick = e => { e.preventDefault(); signaler.photo(conf); };
+  const mes = () => {
+    let b = document.getElementById("mes-sig"); const n = signaler.mesSignalements(conf).length;
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "mes-sig"; b.className = "mes-sig"; t.after(b); b.onclick = () => signaler.ouvrirMes(conf, mes); }
+    b.textContent = "Mes signalements (" + n + ")";
+  };
+  mes();
+  signaler.vider(conf).then(mes).catch(() => {});
+  addEventListener("online", () => signaler.vider(conf).then(mes).catch(() => {}));
+  if (ouvrir === "suivi") signaler.ouvrirMes(conf, mes);
+  if (ouvrir === "signaler") signaler.depart(conf);
 }
 
 demarrer();

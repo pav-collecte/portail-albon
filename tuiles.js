@@ -23,11 +23,14 @@ export const ICONES = {
   instagram: I('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>'),
   panneaupocket: I('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/><path d="M9 7.5h6M9 10.5h6M9 13.5h4"/>'),
   qr: I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/>'),
+  signaler: I('<path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="4"/>'),
   fleche: I('<path d="M9 6l6 6-6 6"/>'),
 };
 
 /* Côté habitants : visibles par tous, dans cet ordre. « accent » = tuile mise en avant (couleur du pourtour). */
 export const HABITANTS = [
+  /* Signaler un problème (14/12) : grande tuile en tête, ouvre l'appareil photo (signaler.js) ; module « signalements » de la console. */
+  { id: "signaler", titre: "Signaler un problème", icone: "signaler", sous: "Une photo suffit" },
   { id: "salles", titre: "Réserver une salle communale", icone: "salles", accent: true },
   { id: "actualites", titre: "Actualités", icone: "actualites" },
   { id: "meteo", titre: "Météo des points de tri", icone: "meteo" },
@@ -48,7 +51,9 @@ export const OUTILS = [
 /* « actualites » : seulement si la commune a une source d'actualités et des articles (nbActus). */
 /* Modules de la commune (config.json → modules, réglés dans la console) : absent = tous ; sinon seuls ceux de la liste. */
 export const moduleActif = (conf, id) => !(conf && Array.isArray(conf.modules)) || conf.modules.includes(id);
-export const habitantsVisibles = (conf, nbActus) => HABITANTS.filter(t => moduleActif(conf, t.id)).filter(t => t.id === "actualites" ? !!(conf && conf.nouvelles && conf.nouvelles.actif && nbActus)
+const MODULE = { signaler: "signalements" };
+export const habitantsVisibles = (conf, nbActus) => HABITANTS.filter(t => moduleActif(conf, MODULE[t.id] || t.id)).filter(t => t.id === "signaler" ? !!(conf && conf.signalements && (lienSur(conf.signalements.endpoint) || conf.signalements.demo === true))
+  : t.id === "actualites" ? !!(conf && conf.nouvelles && conf.nouvelles.actif && nbActus)
   : lienSur(conf && conf.habitants && conf.habitants[t.id]) || (t.id === "question" && /^https:\/\//.test((conf && conf.chatbot && conf.chatbot.endpoint) || "")));
 
 /* « Suivre la mairie » : réseaux de la commune (config.json → suivre.<id>), masqués si vides. */

@@ -8,6 +8,11 @@ import { appel } from "./serveur.js";
 /* Tuile « Alertes » (droit « alertes » renvoyé par le serveur) : ouvre l'écran de l'équipe dans le portail. */
 const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>`;
 
+/* Tuile « Signalements » (droit « signalements ») : liste, carte et fiche des signalements des habitants. */
+const SIGNAL_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
+/* Lien des e-mails envoyés à l'équipe : ?signalement=<n°> ouvre la fiche (après le code s'il n'est pas encore donné). */
+let SIGNAL_DEMANDE = (() => { try { const v = new URLSearchParams(location.search).get("signalement"); return /^[0-9]{1,8}$/.test(v || "") ? v : ""; } catch { return ""; } })();
+
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let CONF = {}, CLE = "pav-portail-code";
 const lire = () => { try { return localStorage.getItem(CLE); } catch { return null; } };
@@ -34,7 +39,9 @@ const rubrique = v => { const r = document.getElementById("rubrique-habitants");
 
 export async function afficher(el, porte) {
   const code = lire();
-  if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false); return; }
+  if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
+    if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }
+    return; }
   porte.hidden = true;
   el.hidden = false; el.innerHTML = `<p class="petit clair">Ouverture de vos outils…</p>`;
   let p;
@@ -42,17 +49,21 @@ export async function afficher(el, porte) {
   catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
   if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; rubrique(false); return; }
   rubrique(true);
-  const outils = outilsVisibles(CONF, p.droits), alertes = (p.droits || []).includes("alertes");
+  const outils = outilsVisibles(CONF, p.droits), alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements");
   el.innerHTML = `<p class="reserve">${CADENAS}Réservé aux élus et agents</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
-    + (outils.length || alertes ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+    + (outils.length || alertes || signal ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
-      + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "") + `</div>`
+      + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
+      + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { ecrire(null); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
+  const bs = el.querySelector("[data-signalements]");
+  if (bs) bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
+  if (SIGNAL_DEMANDE && signal) { const id = SIGNAL_DEMANDE; SIGNAL_DEMANDE = ""; import("./signalements-equipe.js").then(m => m.ouvrir(code, id)); }
   if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p);
 }
 

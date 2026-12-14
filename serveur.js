@@ -22,3 +22,19 @@ export async function appel(action, donnees = {}) {
   if (j.ok === false) throw new Error(j.message || "Demande refusée.");
   return j;
 }
+
+/* Signalements (habitants et équipe) : webhook à part (config.json → signalements.endpoint, workflow « PAV — signalements »).
+ * Erreur « definitif » = le serveur a répondu non (pas la peine de réessayer) ; sinon = pas de réseau (le signalement attend). */
+export async function appelSignal(action, donnees = {}) {
+  const corps = Object.assign({ action, commune: CONF.commune && CONF.commune.id }, donnees);
+  if (DEMO) return (await import("./mock.js")).repondreSignal(corps);
+  const url = CONF.signalements && CONF.signalements.endpoint;
+  if (!url) { const e = new Error("Signalements non ouverts dans cette commune."); e.definitif = true; throw e; }
+  let r;
+  try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
+  catch { throw new Error("Pas de réseau."); }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+  if (!r.ok || j.ok === false) { const e = new Error(j.message || "Demande refusée."); e.definitif = r.status < 500; throw e; }
+  return j;
+}
