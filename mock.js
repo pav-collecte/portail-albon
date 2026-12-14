@@ -50,7 +50,7 @@ export async function repondre({ action, code }) {
   }
   if (["alertes_liste", "alerte_publier", "alerte_terminer"].includes(action)) {
     if (!p || !p.droits.includes("alertes")) return { ok: false, message: "Les alertes ne sont pas ouvertes pour ce code." };
-    if (action === "alertes_liste") return { ok: true, alertes: ALERTES.alertes.map((a, i) => ({ id: i + 1, titre: a.titre, message: a.resume, niveau: a.niveau, fin: i ? "" : jour(2).slice(0, 11) + "08:00", lien: a.lien, diffusion: i ? "" : "publie" })) };
+    if (action === "alertes_liste") return { ok: true, reseaux: p.droits.includes("alertes_reseaux"), alertes: ALERTES.alertes.map((a, i) => ({ id: i + 1, titre: a.titre, message: a.resume, niveau: a.niveau, fin: i ? "" : jour(2).slice(0, 11) + "08:00", lien: a.lien, diffusion: i ? "" : "publie" })) };
     if (action === "alerte_terminer") return { ok: true, message: "Démonstration : alerte terminée (rien n'est envoyé)." };
     return { ok: true, message: "Démonstration : alerte publiée (rien n'est envoyé)." };
   }

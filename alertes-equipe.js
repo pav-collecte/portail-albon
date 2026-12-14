@@ -40,24 +40,41 @@ export function ouvrir(code, reseaux) {
   FEN.onclick = e => { if (e.target === FEN) fermer(); };
   document.addEventListener("keydown", touche);
   FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
-  // Droits relus à chaque ouverture : une commune qui vient de régler ses réseaux voit la case sans redémarrer l'appli.
-  appel("portail_entrer", { code }).then(p => { if (p && p.droits) RESEAUX = p.droits.includes("alertes_reseaux"); }).catch(() => {});
+  // Affichage immédiat de la dernière liste connue sur cet appareil, puis mise à jour par le serveur
+  // (qui renvoie aussi le droit de diffuser sur les réseaux : pas d'appel en plus).
+  const memo = lireMemo();
+  if (memo) { LISTE = memo.alertes || []; if (typeof memo.reseaux === "boolean") RESEAUX = RESEAUX || memo.reseaux; dessiner("", true); }
   liste();
 }
 
+const CLE_MEMO = () => "pav-alertes-equipe-" + location.hostname;
+const lireMemo = () => { try { return JSON.parse(localStorage.getItem(CLE_MEMO()) || "null"); } catch { return null; } };
+const ecrireMemo = v => { try { localStorage.setItem(CLE_MEMO(), JSON.stringify(v)); } catch {} };
+
 async function liste(message) {
-  ZONE.innerHTML = `<p class="petit clair">Lecture des alertes du site…</p>`;
+  const deja = !!ZONE.querySelector("[data-nouvelle]");
+  if (!deja) ZONE.innerHTML = `<p class="petit al-aide">Lecture des alertes du site…</p>`;
+  else { const m = ZONE.querySelector("[data-maj]"); if (m) m.hidden = false; }
   let r;
-  try { r = await appel("alertes_liste", { code: CODE }); } catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  try { r = await appel("alertes_liste", { code: CODE }); }
+  catch (e) { if (deja) { const m = ZONE.querySelector("[data-maj]"); if (m) { m.hidden = false; m.textContent = e.message; } } else ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   LISTE = r.alertes || [];
+  if (typeof r.reseaux === "boolean") RESEAUX = r.reseaux;
+  ecrireMemo({ alertes: LISTE, reseaux: RESEAUX });
+  if (FEN.querySelector("form.al-form")) return;   // formulaire ouvert pendant la mise à jour : on ne l'écrase pas
+  dessiner(message, false);
+}
+
+function dessiner(message, enAttente) {
   ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "")
+    + `<p class="petit al-aide" data-maj ${enAttente ? "" : "hidden"}>Mise à jour depuis le site…</p>`
     + `<button type="button" class="al-nouvelle" data-nouvelle>+ Nouvelle alerte</button>`
     + `<h3 class="al-rub">En cours sur le site et dans l'appli</h3>`
     + (LISTE.length ? LISTE.map(a => `<div class="al-carte"><span class="al-badge niv-${esc(a.niveau)}">${esc(LIBELLE[a.niveau] || "")}</span>`
       + `<b>${esc(a.titre)}</b><span class="petit">${esc(finLisible(a.fin))}${a.diffusion ? " · réseaux : " + esc(a.diffusion) : ""}</span>`
-      + `<div class="al-actions"><button type="button" data-modifier="${a.id}">Modifier</button><button type="button" data-terminer="${a.id}">Terminer</button></div></div>`).join("")
-      : `<p class="petit clair">Aucune alerte en cours.</p>`)
-    + `<p class="petit clair">Une alerte publiée ici va dans la rubrique « Alerte » du site, puis dans l'appli des habitants (5 minutes au plus). Elle disparaît d'elle-même à sa date de fin.</p>`;
+      + `<div class="al-actions"><button type="button" data-modifier="${a.id}"${enAttente ? " disabled" : ""}>Modifier</button><button type="button" data-terminer="${a.id}"${enAttente ? " disabled" : ""}>Terminer</button></div></div>`).join("")
+      : `<p class="petit al-aide">${enAttente ? "" : "Aucune alerte en cours."}</p>`)
+    + `<p class="petit al-aide">Une alerte publiée ici va dans la rubrique « Alerte » du site, puis dans l'appli des habitants (5 minutes au plus). Elle disparaît d'elle-même à sa date de fin.</p>`;
   ZONE.querySelector("[data-nouvelle]").onclick = () => formulaire();
   ZONE.querySelectorAll("[data-modifier]").forEach(b => b.onclick = () => formulaire(LISTE.find(a => String(a.id) === b.dataset.modifier)));
   ZONE.querySelectorAll("[data-terminer]").forEach(b => b.onclick = async () => {
@@ -106,7 +123,7 @@ function formulaire(a) {
     : "Publier : site, appli" + canauxCoches().map(v => ", " + CANAUX.find(c => c[0] === v)[1]).join("");
   const majBouton = () => { f.querySelector("[type=submit]").textContent = libelle(); };
   f.querySelectorAll("[name=canal]").forEach(x => x.onchange = majBouton); majBouton();
-  f.querySelector("[data-retour]").onclick = () => liste();
+  f.querySelector("[data-retour]").onclick = () => dessiner("", false);
   f.onsubmit = async e => {
     e.preventDefault();
     const err = f.querySelector("[data-erreur]"), btn = f.querySelector("[type=submit]");
