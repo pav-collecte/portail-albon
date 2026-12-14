@@ -1,0 +1,151 @@
+/* « Signalements » de l'équipe (élus et agents, après le code) : la liste, la carte, la fiche à un appui.
+ * Un même problème signalé par plusieurs habitants (même catégorie, moins de 50 m) = un seul signalement dont le compteur
+ * monte : priorité haute puis urgente aux seuils réglés dans la console (3 et 5 par défaut), nouvel e-mail à chaque seuil.
+ * Chaque changement d'état prévient l'habitant (dans son appli, et par e-mail s'il l'a demandé).
+ * Carte réservée à l'équipe (décision de sixtine du 14/12) : rond rouge qui clignote = urgent, triangle orange = priorité haute,
+ * rond bleu = normal ; contour pointillé = pris en charge ; coche verte = réglé (si on affiche les clos). */
+import { appelSignal } from "./serveur.js";
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ETATS = { recu: "Nouveau", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos" };
+const PRIO = { urgente: 3, haute: 2, normale: 1 };
+const MOTS = {
+  encours: "Merci pour votre signalement : nos services s'en occupent.",
+  regle: "C'est réglé. Merci de nous l'avoir signalé !",
+  transmis: "Ce point ne dépend pas de la mairie : nous l'avons transmis au service compétent.",
+  refuse: "Après vérification, nous n'avons pas pu donner suite. Merci quand même.",
+};
+const TRANSMIS = ["Département", "Intercommunalité", "Syndicat d'énergie (éclairage)", "Syndicat des eaux"];
+let CODE = "", FEN = null, ZONE = null, LISTE = [], VUE = "atraiter", CARTE = null, CLOS = false;
+
+const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000);
+  return m < 60 ? "il y a " + Math.max(1, m) + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
+const ordre = (a, b) => (PRIO[b.priorite] || 1) - (PRIO[a.priorite] || 1) || (b.compteur || 1) - (a.compteur || 1) || String(b.date).localeCompare(String(a.date));
+const ouverts = () => LISTE.filter(s => s.etat === "recu" || s.etat === "encours").sort(ordre);
+const clos = () => LISTE.filter(s => !(s.etat === "recu" || s.etat === "encours")).sort((a, b) => String(b.maj || b.date).localeCompare(String(a.maj || a.date)));
+const badge = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Urgent · ${s.compteur} habitants</span>` : s.priorite === "haute" ? `<span class="sg-prio haute">Priorité haute · ${s.compteur} habitants</span>` : (s.compteur > 1 ? `<span class="sg-prio">×${s.compteur}</span>` : "");
+
+export function ouvrir(code, id) {
+  CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
+  const avant = document.activeElement;
+  const touche = e => { if (e.key === "Escape") fermer(); };
+  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); };
+  FEN.querySelector("[data-fermer]").onclick = fermer;
+  FEN.onclick = e => { if (e.target === FEN) fermer(); };
+  document.addEventListener("keydown", touche);
+  FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
+  charger(id);
+}
+
+async function charger(id, message) {
+  if (!LISTE.length) ZONE.innerHTML = `<p class="petit al-aide">Lecture des signalements…</p>`;
+  try { const r = await appelSignal("signalements_liste", { code: CODE }); LISTE = r.signalements || []; }
+  catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  const s = id && LISTE.find(x => x.id === String(id));
+  if (s) fiche(s); else dessiner(message);
+}
+
+function onglets() {
+  const n = ouverts().length;
+  return `<div class="bascule sg-onglets" role="group" aria-label="Affichage">`
+    + [["atraiter", "À traiter" + (n ? " " + n : "")], ["carte", "Carte"], ["clos", "Clos"]].map(([k, t]) => `<button type="button" data-vue="${k}" aria-pressed="${VUE === k}">${t}</button>`).join("") + `</div>`;
+}
+function ligne(s) {
+  return `<button type="button" class="sg-ligne sg-bouton" data-id="${esc(s.id)}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}"></div>`
+    + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b> ${badge(s)}<span class="petit">${esc(s.adresse || "")} · ${esc(quand(s.date))}</span>`
+    + (s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : "") + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span></button>`;
+}
+function dessiner(message) {
+  ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "") + onglets() + `<div data-vue-corps></div>`;
+  ZONE.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { VUE = b.dataset.vue; dessiner(); });
+  const c = ZONE.querySelector("[data-vue-corps]");
+  if (VUE === "carte") return carte(c);
+  const l = VUE === "clos" ? clos() : ouverts();
+  c.innerHTML = l.length ? l.map(ligne).join("") : `<p class="petit al-aide">${VUE === "clos" ? "Aucun signalement clos." : "Rien à traiter pour le moment."}</p>`;
+  c.querySelectorAll("[data-id]").forEach(b => b.onclick = () => fiche(LISTE.find(x => x.id === b.dataset.id)));
+}
+
+/* ── Carte (Leaflet, chargé à la demande) ── */
+const charge = (src, css) => new Promise((ok, ko) => {
+  if (css) { if (!document.querySelector(`link[href="${src}"]`)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = src; document.head.appendChild(l); } return ok(); }
+  if (window.L) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("Carte indisponible (réseau).")); document.head.appendChild(s);
+});
+const symbole = s => {
+  const ferme = !(s.etat === "recu" || s.etat === "encours");
+  const forme = ferme ? "sg-m-regle" : s.priorite === "urgente" ? "sg-m-urgent" : s.priorite === "haute" ? "sg-m-haute" : "sg-m-normal";
+  return window.L.divIcon({ className: "", html: `<span class="sg-m ${forme}${s.etat === "encours" ? " sg-m-encours" : ""}"></span>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+};
+async function carte(c) {
+  c.innerHTML = `<div class="sg-carte" data-carte></div>
+    <div class="sg-legende petit"><span><i class="sg-m sg-m-urgent"></i>Urgent</span><span><i class="sg-m sg-m-haute"></i>Priorité haute</span><span><i class="sg-m sg-m-normal"></i>Normal</span><span><i class="sg-m sg-m-normal sg-m-encours"></i>Pris en charge</span><span><i class="sg-m sg-m-regle"></i>Réglé</span></div>
+    <label class="sg-coche petit"><input type="checkbox" data-clos ${CLOS ? "checked" : ""}> Afficher aussi les signalements clos (pour voir où reviennent les problèmes)</label>`;
+  c.querySelector("[data-clos]").onchange = e => { CLOS = e.target.checked; dessiner(); };
+  try { await charge("leaflet.css", true); await charge("leaflet.js"); } catch (e) { c.querySelector("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  const L = window.L, pts = (CLOS ? LISTE : ouverts()).filter(s => isFinite(s.lat) && isFinite(s.lon) && s.lat);
+  if (CARTE) { CARTE.remove(); CARTE = null; }
+  CARTE = L.map(c.querySelector("[data-carte]"), { zoomControl: true, attributionControl: true });
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(CARTE);
+  pts.forEach(s => L.marker([s.lat, s.lon], { icon: symbole(s), title: s.nom, zIndexOffset: (PRIO[s.priorite] || 1) * 100 }).addTo(CARTE).on("click", () => fiche(s)));
+  if (pts.length) CARTE.fitBounds(L.latLngBounds(pts.map(s => [s.lat, s.lon])).pad(.2), { maxZoom: 17 });
+  else CARTE.setView([45.0, 4.85], 13);
+  setTimeout(() => CARTE && CARTE.invalidateSize(), 50);
+}
+
+/* ── Fiche : un appui change l'état et prévient l'habitant ── */
+function fiche(s) {
+  if (!s) return dessiner();
+  const iti = isFinite(s.lat) && s.lat ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}` : "";
+  ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour</button>
+    <div class="sg-fiche-photo"><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"></div>
+    <div class="sg-fiche-info"><b>${esc(s.nom || s.categorie)} · n° ${esc(s.id)}</b> ${badge(s)}
+      <span class="petit">${esc(s.adresse || "Lieu non précisé")}${s.precision ? " · précision " + esc(s.precision) + " m" : ""} · ${esc(quand(s.date))}${iti ? ` · <a href="${esc(iti)}" target="_blank" rel="noopener">Itinéraire</a>` : ""}</span>
+      ${s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : ""}
+      <span class="petit">État : <b>${esc(ETATS[s.etat] || "")}</b>${s.par ? " · " + esc(s.par) : ""}${s.transmis ? " · à " + esc(s.transmis) : ""}${s.email ? " · l'habitant sera prévenu par e-mail" : ""}</span></div>
+    <label class="petit">Mot pour l'habitant (modifiable)<textarea data-mot rows="2" maxlength="400"></textarea></label>
+    <div class="sg-actions">
+      <button type="button" class="sg-a encours" data-etat="encours">Pris en charge</button>
+      <button type="button" class="sg-a regle" data-etat="regle">Réglé + photo après</button>
+      <button type="button" class="sg-a transmis" data-etat="transmis">Transmis à…</button>
+      <button type="button" class="sg-a refuse" data-etat="refuse">Pas un problème / abusif</button>
+    </div>
+    <div data-transmis hidden><div class="al-puces">${TRANSMIS.map(t => `<button type="button" data-qui="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+      <label class="petit">Ou un autre service<input data-autre maxlength="80"></label><button type="button" class="al-publier" data-ok-transmis>Transmettre</button></div>
+    <p class="al-msg ko" data-erreur hidden></p>`;
+  const mot = ZONE.querySelector("[data-mot]"), err = ZONE.querySelector("[data-erreur]");
+  mot.value = s.message || MOTS.encours;
+  ZONE.querySelector("[data-retour]").onclick = () => dessiner();
+  appelSignal("signalement_photo", { code: CODE, id: s.id }).then(r => { if (r.photo) { const im = ZONE.querySelector("[data-photo]"); if (im) im.src = r.photo; } }).catch(() => {});
+  const changer = async (etat, extra, bouton) => {
+    err.hidden = true; const t = bouton && bouton.textContent; if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
+    try { const r = await appelSignal("signalement_maj", Object.assign({ code: CODE, id: s.id, etat, message: mot.value.trim() }, extra || {})); charger(null, r.message || "Enregistré : l'habitant est prévenu."); }
+    catch (e) { if (bouton) { bouton.disabled = false; bouton.textContent = t; } err.hidden = false; err.textContent = e.message; }
+  };
+  ZONE.querySelectorAll("[data-etat]").forEach(b => b.onclick = () => {
+    const etat = b.dataset.etat;
+    if (mot.value === (s.message || MOTS.encours) || Object.values(MOTS).includes(mot.value)) mot.value = MOTS[etat];
+    if (etat === "transmis") { ZONE.querySelector("[data-transmis]").hidden = false; return; }
+    if (etat === "refuse" && b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = "Confirmer : pas un problème"; return; }
+    if (etat === "regle") return photoApres(b, changer);
+    changer(etat, null, b);
+  });
+  let qui = "";
+  ZONE.querySelectorAll("[data-qui]").forEach(b => b.onclick = () => { qui = b.dataset.qui; ZONE.querySelectorAll("[data-qui]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+  ZONE.querySelector("[data-ok-transmis]").onclick = e => { const a = ZONE.querySelector("[data-autre]").value.trim(); if (!(a || qui)) { err.hidden = false; err.textContent = "À qui ?"; return; } changer("transmis", { transmis: a || qui }, e.target); };
+  ZONE.scrollTop = 0;
+}
+
+/* « Réglé » : l'appareil photo s'ouvre pour la photo après (facultative : Annuler = réglé sans photo). */
+function photoApres(bouton, changer) {
+  const entree = document.createElement("input");
+  entree.type = "file"; entree.accept = "image/*"; entree.setAttribute("capture", "environment"); entree.style.display = "none"; document.body.appendChild(entree);
+  let fait = false;
+  const sans = () => { if (fait) return; fait = true; entree.remove(); changer("regle", null, bouton); };
+  entree.onchange = async () => {
+    const f = entree.files && entree.files[0]; if (!f) return sans(); fait = true; entree.remove();
+    const red = (cote, q) => new Promise((ok, ko) => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { const k = Math.min(1, cote / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement("canvas"); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", q)); }; i.onerror = ko; i.src = u; });
+    try { changer("regle", { photo_apres: await red(1600, .8), vignette_apres: await red(320, .6) }, bouton); } catch { changer("regle", null, bouton); }
+  };
+  // Annuler sur l'appareil photo : certains navigateurs n'envoient rien ; un bouton « sans photo » prend le relais.
+  bouton.textContent = "Réglé sans photo"; bouton.onclick = sans;
+  entree.click();
+}
