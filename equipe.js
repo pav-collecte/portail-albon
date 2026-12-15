@@ -43,7 +43,18 @@ const CADENAS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 /* Titre « Pour les habitants » : seulement quand le bloc de l'équipe est affiché (pour un habitant, il va de soi). */
 const rubrique = v => { const r = document.getElementById("rubrique-habitants"); if (r) r.hidden = !v; };
 
-let PLACE = null;
+let PLACE = null, RETROUVE = false;
+async function retrouverReferent(code) {
+  const c = (CONF.commune && CONF.commune.id) || "commune";
+  try {
+    if (!localStorage.getItem("pav-referent-" + c)) return false;
+    const m = JSON.parse(localStorage.getItem("pav-signal-" + c) || "null");
+    if (!m || !m.appareil || !(CONF.signalements && CONF.signalements.endpoint)) return false;
+    const r = await appelSignal("referent_etat", { appareil: m.appareil });
+    if (r.etat === "accepte" && r.code && r.code !== code) { garderAutre(r.code); return true; }
+  } catch {}
+  return false;
+}
 function placer(el, enTete) {
   const tete = document.getElementById("rubrique-habitants"); if (!tete) return;
   if (!PLACE) { PLACE = document.createComment("outils"); el.after(PLACE); }
@@ -69,7 +80,8 @@ export async function afficher(el, porte) {
   const refSeul = quartier && !alertes && !signal;
   placer(el, refSeul);
   el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
-    + `<span class="outils-actions">${autre() && autre() !== code ? `<button type="button" class="lien-clair" data-basculer>${refSeul ? "↔ Mon accès élu / agent" : "↔ Mon accès référent"}</button>` : ""}<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></span></div>`
+    + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
+    + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>` : "")
     + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
@@ -78,6 +90,8 @@ export async function afficher(el, porte) {
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
+  // Accès référent de ce téléphone perdu (déconnexion avant le 15/12 au soir) : redemandé au serveur, gardé comme « autre ».
+  if (!autre() && !quartier && !RETROUVE) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
   const bb = el.querySelector("[data-basculer]");
   if (bb) bb.onclick = () => { const a = autre(); garderAutre(code); ecrire(a); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
