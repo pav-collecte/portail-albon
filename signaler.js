@@ -415,8 +415,29 @@ const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuil
 const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : une photo du point de tri de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
   ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span aria-hidden="true">🌤️</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
-  <button type="button" class="al-publier" data-referent>Devenir référent</button></div>`;
-function brancherInvitation(lieu) { const bt = ZONE.querySelector("[data-referent]"); if (bt) bt.onclick = () => formReferent(lieu || {}); brancherMeteo(); }
+  <form class="sg-ref-inline" data-ref-form novalidate>
+    <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
+    <p class="al-msg ko" data-rmsg hidden></p>
+    <button type="submit" class="al-publier">Devenir référent</button>
+    <p class="petit al-aide">La mairie valide, puis votre accès s'ouvre tout seul dans cette appli (🔔). Seul votre prénom est gardé, effacé si vous arrêtez.</p></form></div>`;
+/* Demande en un geste (15/12, sixtine) : le prénom se saisit directement dans l'encadré, plus de page à part. */
+function brancherInvitation(lieu) {
+  brancherMeteo(); lieu = lieu || {};
+  const f = ZONE.querySelector("[data-ref-form]"); if (!f) return;
+  const msg = f.querySelector("[data-rmsg]"), dire = t => { msg.hidden = !t; msg.textContent = t || ""; };
+  f.onsubmit = async e => {
+    e.preventDefault(); debloquerSon();
+    const prenom = f.prenom.value.trim();
+    if (prenom.length < 2) { dire("Indiquez votre prénom."); f.prenom.focus(); return; }
+    dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Envoi…";
+    try {
+      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
+      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
+      sonOk();
+      f.closest(".sg-ref").innerHTML = `<p><b>Merci ${esc(prenom)} !</b></p><p>${esc(r.message || "Demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli.")}</p>`;
+    } catch (x) { sonRefus(); dire(x.message || "Envoi impossible pour le moment."); bt.disabled = false; bt.textContent = "Devenir référent"; }
+  };
+}
 /* La météo des points de tri en fenêtre, pour montrer à quoi servent les photos du référent (demande de sixtine du 15/12). */
 const lienMeteo = () => { const u = CONF.habitants && CONF.habitants.meteo; return /^https:\/\//.test(u || "") ? u : ""; };
 function brancherMeteo() { ZONE.querySelectorAll("[data-meteo]").forEach(b => b.onclick = voirMeteo); }
@@ -429,40 +450,9 @@ function voirMeteo() {
   const fermer = () => { v.remove(); document.removeEventListener("keydown", touche); };
   const touche = e => { if (e.key === "Escape") fermer(); };
   v.querySelector("[data-fermer]").onclick = fermer; v.onclick = e => { if (e.target === v) fermer(); };
-  v.querySelector("[data-retour-ref]").onclick = () => { fermer(); const b = ZONE.querySelector("[data-referent]"); if (b) b.click(); };
+  v.querySelector("[data-retour-ref]").onclick = () => { fermer(); const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } };
   document.addEventListener("keydown", touche); document.body.appendChild(v);
 }
-function formReferent(lieu) {
-  titre("Devenir référent");
-  ZONE.innerHTML = `<form class="sg-ref-form" data-ref-form novalidate>
-    <p>Un référent de quartier, c'est un habitant qui donne un coup de main à la mairie :</p>
-    <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs) ;</li>
-      <li>📍 il voit les signalements autour de chez lui et dit si c'est toujours là ou réglé ;</li>
-      <li>⭐ ses signalements arrivent en priorité.</li></ul>
-    ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span aria-hidden="true">🌤️</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
-    <p class="petit al-aide">La mairie valide votre demande : votre accès s'ouvre alors tout seul dans cette appli (🔔). Vous pouvez arrêter quand vous voulez.</p>
-    <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" required></label>
-    <p class="petit al-aide">Seul votre prénom est gardé par la mairie, effacé si vous arrêtez.</p>
-    <p class="al-msg ko" data-rmsg hidden></p>
-    <div class="sg-fin"><button type="button" class="second" data-retour>Plus tard</button><button type="submit" class="al-publier">Envoyer ma demande</button></div></form>`;
-  const f = ZONE.querySelector("[data-ref-form]"), msg = f.querySelector("[data-rmsg]");
-  brancherMeteo();
-  const dire = t => { msg.hidden = !t; msg.textContent = t || ""; };
-  f.querySelector("[data-retour]").onclick = () => liste();
-  f.onsubmit = async e => {
-    e.preventDefault(); debloquerSon();
-    const prenom = f.prenom.value.trim();
-    if (prenom.length < 2) { dire("Indiquez votre prénom."); f.prenom.focus(); return; }
-    dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Envoi…";
-    try {
-      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
-      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
-      sonOk();
-      ZONE.innerHTML = `<div class="sg-merci"><h3>Merci ${esc(prenom)} !</h3><p>${esc(r.message || "Demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli.")}</p>${boutonsFin()}</div>`; brancherFin();
-    } catch (x) { sonRefus(); dire(x.message || "Envoi impossible pour le moment."); bt.disabled = false; bt.textContent = "Envoyer ma demande"; }
-  };
-}
-
 /* ── Mes signalements : gardés sur ce téléphone, état relu sur le serveur ── */
 // Terminés = plus rien à attendre de la mairie : effaçables de l'historique du téléphone (demande de sixtine du 15/12).
 const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(s.etat);
@@ -515,7 +505,8 @@ async function liste() {
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
     const bo = ZONE.querySelector("[data-ouvrir-ref]");
     if (bo) bo.onclick = () => { try { localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
-    if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`); brancherInvitation({}); }
+    if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`);
+      const bl = ZONE.querySelector("[data-referent]"); bl.onclick = () => { const p = bl.parentElement; p.outerHTML = blocInvitation(); brancherInvitation({}); const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } }; }
     const ef = ZONE.querySelector("[data-effacer]");
     if (ef) ef.onclick = () => confirmer(ef, "Effacer les signalements terminés de ce téléphone ? Ceux en cours restent.", "Oui, effacer", () => {
       const m = memoire(); m.liste = m.liste.filter(x => !finis(x)); garder(m); dessiner("Historique effacé de ce téléphone (les signalements en cours restent)."); if (SUIVI) SUIVI();
