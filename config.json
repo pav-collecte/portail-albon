@@ -33,6 +33,7 @@
     "page": "https://mairie-albon.fr/"
   },
   "modules": [
+    "signalements",
     "alertes",
     "salles",
     "actualites",
@@ -45,5 +46,34 @@
     "facebook": "https://www.facebook.com/profile.php?id=100071637793560",
     "instagram": "https://www.instagram.com/mairiealbon8/",
     "panneaupocket": "https://app.panneaupocket.com/ville/446427030-albon-26140"
+  },
+  "signalements": {
+    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-signalement",
+    "categories": [
+      {
+        "id": "route-trottoir",
+        "nom": "Route, trottoir"
+      },
+      {
+        "id": "eclairage",
+        "nom": "Éclairage"
+      },
+      {
+        "id": "depot-sauvage",
+        "nom": "Dépôt sauvage"
+      },
+      {
+        "id": "point-de-tri",
+        "nom": "Point de tri"
+      },
+      {
+        "id": "arbre-vegetation",
+        "nom": "Arbre, végétation"
+      },
+      {
+        "id": "autre",
+        "nom": "Autre"
+      }
+    ]
   }
 }
