@@ -79,7 +79,7 @@ export async function afficher(el, porte) {
   rubrique(true);
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
   // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
-  const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Relever un point de tri" }) : t);
+  const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Photographier les poubelles" }) : t);
   // Référent seul (15/12, sixtine) : encadré « Espace référent » et placé en tête de l'écran (ses nouveaux outils d'abord).
   const refSeul = quartier && !alertes && !signal;
   placer(el, refSeul);

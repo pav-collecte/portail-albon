@@ -36,7 +36,7 @@ export const HABITANTS = [
   { id: "signaler", titre: "Signaler un problème", icone: "signaler", sous: "Une photo suffit" },
   { id: "salles", titre: "Réserver une salle communale", icone: "salles", accent: true },
   { id: "actualites", titre: "Actualités", icone: "actualites" },
-  { id: "meteo", titre: "Météo des points de tri", icone: "meteo" },
+  { id: "meteo", titre: "Météo des poubelles", icone: "meteo" },
   { id: "question", titre: "Poser une question à la mairie", icone: "question" },
   { id: "site", titre: "Site de la mairie", icone: "site" },
 ];

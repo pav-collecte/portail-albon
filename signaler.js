@@ -9,7 +9,7 @@ import { dessin } from "./sg-dessins.js";
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const CATEGORIES = [
   { id: "route", nom: "Route, trottoir" }, { id: "eclairage", nom: "Éclairage" }, { id: "depot", nom: "Dépôt sauvage" },
-  { id: "tri", nom: "Point de tri" }, { id: "vegetation", nom: "Arbre, végétation" }, { id: "autre", nom: "Autre" },
+  { id: "tri", nom: "Poubelles" }, { id: "vegetation", nom: "Arbre, végétation" }, { id: "autre", nom: "Autre" },
 ];
 export const ETATS = { attente: "Pas encore parti", recu: "Reçu", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos", annule: "Annulé", retire: "Envoi retiré" };
 
@@ -411,9 +411,9 @@ const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" 
 const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (CONF.signalements.referents_test === true || (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })());
 const POUBELLE = /tri|poubel|d[ée]chet|ordure|conteneur|verre|emballage|encombrant|d[ée]p[oô]t/i;
 function inviter(cat) { if (!referentsOuverts()) return false; const c = categories(CONF).find(x => x.id === cat) || {}; return POUBELLE.test((c.id || "") + " " + (c.nom || "")); }
-const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des points de tri"; };
+const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
 const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
-  <p>Devenez <b>référent de votre quartier</b> : une photo du point de tri de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
+  <p>Devenez <b>référent de votre quartier</b> : une photo des poubelles de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
   ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span aria-hidden="true">🌤️</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
@@ -443,9 +443,9 @@ const lienMeteo = () => { const u = CONF.habitants && CONF.habitants.meteo; retu
 function brancherMeteo() { ZONE.querySelectorAll("[data-meteo]").forEach(b => b.onclick = voirMeteo); }
 function voirMeteo() {
   const u = lienMeteo(); if (!u) return;
-  const v = document.createElement("div"); v.className = "voile sg-meteo"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Météo des points de tri");
+  const v = document.createElement("div"); v.className = "voile sg-meteo"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Météo des poubelles");
   v.innerHTML = `<div class="feuille chat"><div class="chat-tete"><h2>${esc(nomMeteo().replace(/« | »/g, "").replace(/^./, x => x.toUpperCase()))}</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>`
-    + `<iframe src="${esc(u)}" title="Météo des points de tri" loading="lazy" referrerpolicy="no-referrer"></iframe>`
+    + `<iframe src="${esc(u)}" title="Météo des poubelles" loading="lazy" referrerpolicy="no-referrer"></iframe>`
     + `<p class="petit al-aide sg-meteo-pied">Chaque photo d'un référent met à jour cette météo. <button type="button" class="lien-clair sg-lien" data-retour-ref>Devenir référent</button></p></div>`;
   const fermer = () => { v.remove(); document.removeEventListener("keydown", touche); };
   const touche = e => { if (e.key === "Escape") fermer(); };

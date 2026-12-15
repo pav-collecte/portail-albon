@@ -65,11 +65,11 @@ async function meteoQuartier(el, centre, rayon) {
     const res = BS.resume(n.REF.filter(x => sites.has(x.site)), n.OBS.filter(o => sites.has(o.site)), { commune: n.commune });
     const pts = res.points.map(p => Object.assign(p, { d: loin(n.REF.find(x => x.site === p.code)) })).sort((a, b) => a.d - b.d);
     const pastille = (l, grand) => `<span class="mq-lettre${grand ? " grand" : ""}" style="background:${COULEUR[l] || "#9CA3AF"}">${esc(l || "?")}</span>`;
-    el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>Météo de mon quartier</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} point${pts.length > 1 ? "s" : ""} de tri à moins de ${esc(distance(rayon))}</span></div></div>`
+    el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>Météo de mon quartier</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} emplacement${pts.length > 1 ? "s" : ""} de poubelles à moins de ${esc(distance(rayon))}</span></div></div>`
       + (pts.length ? `<ul class="mq-liste">${pts.map(p => `<li>${pastille(p.lettre)}<span><b>${esc(p.nom)}</b><span class="petit">${esc(distance(Math.round(p.d)))}${p.dernier ? " · relevé " + esc(quand(p.dernier)) : " · jamais relevé"}</span></span></li>`).join("")}</ul>`
-        : `<p class="petit al-aide">Aucun point de tri enregistré près de chez vous.</p>`)
+        : `<p class="petit al-aide">Aucune poubelle enregistrée près de chez vous.</p>`)
       + `<button type="button" class="sg-btn-meteo" data-meteo-detail><span aria-hidden="true">🌤️</span> Photos et historique de mon quartier</button>`
-      + `<p class="petit al-aide">Une photo avec « Relever un point de tri » met cette météo à jour.</p>`;
+      + `<p class="petit al-aide">Une photo avec « Photographier les poubelles » met cette météo à jour.</p>`;
     el.hidden = false;
     // Le détail = exactement la page Météo, limitée au quartier (?autour=lat,lon,rayon), en plein écran.
     const voir = () => pleinEcran(page.split("#")[0].split("?")[0] + "?autour=" + [centre.lat, centre.lon, rayon].map(x => +(+x).toFixed(6)).join(","));
