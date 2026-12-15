@@ -76,7 +76,7 @@ export async function afficher(el, porte) {
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
   const bq = el.querySelector("[data-quartier]");
-  if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code));
+  if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code, CONF));
   const bs = el.querySelector("[data-signalements]");
   if (bs) {
     bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));

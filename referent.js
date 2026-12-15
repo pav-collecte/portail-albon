@@ -6,14 +6,14 @@ import { appelSignal } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ETATS = { recu: "Signalé", encours: "Pris en charge", transmis: "Transmis", regle: "Réglé" };
-let CODE = "", FEN = null, ZONE = null;
+let CODE = "", FEN = null, ZONE = null, CONF = {};
 
 const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000);
   return m < 60 ? "il y a " + Math.max(1, m) + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
 const distance = d => d == null ? "" : d < 1000 ? d + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km";
 
-export function ouvrir(code) {
-  CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
+export function ouvrir(code, conf) {
+  CODE = code; CONF = conf || {}; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
   const h = FEN.querySelector("h2"), avant = document.activeElement;
   h.textContent = "Mon quartier";
   const touche = e => { if (e.key === "Escape") fermer(); };
@@ -32,6 +32,7 @@ async function charger(message) {
   catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const l = r.signalements || [];
   ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "")
+    + `<div class="mq-meteo" data-meteo-quartier hidden></div>`
     + `<p class="petit al-aide">Merci ${esc(r.nom || "")} ! ${r.rayon ? "Signalements à moins de " + esc(distance(r.rayon)) + " de chez vous." : "Signalements de la commune."} Un appui suffit pour aider la mairie.</p>`
     + (l.length ? l.map(s => {
       const ouvert = s.etat !== "regle";
@@ -40,10 +41,34 @@ async function charger(message) {
         + (ouvert ? `<div class="sg-quartier-btn"><button type="button" class="second" data-quoi="toujours"${s.confirme ? " disabled" : ""}>${s.confirme ? "✓ Confirmé" : "Toujours là"}</button><button type="button" class="second" data-quoi="regle">Réglé, vu sur place</button></div><span class="petit" data-qmsg></span>` : "")
         + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span></div>`;
     }).join("") : `<p class="petit al-aide">Rien de signalé autour de chez vous en ce moment. 👍</p>`);
+  meteoQuartier(ZONE.querySelector("[data-meteo-quartier]"), r.centre, r.rayon);
   ZONE.querySelectorAll("[data-quoi]").forEach(b => b.onclick = async () => {
     const d = b.closest("[data-id]"), msg = d.querySelector("[data-qmsg]");
     d.querySelectorAll("button").forEach(x => x.disabled = true); msg.textContent = "…";
     try { const x = await appelSignal("referent_confirmer", { code: CODE, id: d.dataset.id, quoi: b.dataset.quoi }); charger(x.message); }
     catch (e) { msg.textContent = e.message; d.querySelectorAll("button").forEach(x => x.disabled = false); }
   });
+}
+
+/* Météo des points de tri DU QUARTIER (15/12, demande de sixtine) : mêmes données et même calcul que la page publique
+ * de la météo (donnees.json + bac-score.js de la Collecte), limités aux points de tri à moins de « rayon » de chez le référent. */
+const COULEUR = { A: "#2E7D4F", B: "#65A30D", C: "#CA8A04", D: "#EA580C", E: "#DC2626" };
+async function meteoQuartier(el, centre, rayon) {
+  const page = CONF.habitants && CONF.habitants.meteo;
+  if (!el || !/^https:\/\//.test(page || "") || !centre || !rayon) return;
+  try {
+    const base = new URL("./", page.split("#")[0]).href;
+    const [BS, CF, d] = await Promise.all([import(base + "bac-score.js"), import(base + "config.js"), fetch(base + "donnees.json", { cache: "no-cache" }).then(x => x.json())]);
+    await CF.chargerBareme(BS.appliquerBareme, base + "../bareme.json").catch(() => {});
+    const n = BS.normaliser(d), loin = s => { const R = 6371000, k = Math.PI / 180, a = Math.sin((s.lat - centre.lat) * k / 2) ** 2 + Math.cos(centre.lat * k) * Math.cos(s.lat * k) * Math.sin((s.lon - centre.lon) * k / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); };
+    const sites = new Set(n.REF.filter(x => isFinite(x.lat) && isFinite(x.lon) && loin(x) <= rayon).map(x => x.site));
+    const res = BS.resume(n.REF.filter(x => sites.has(x.site)), n.OBS.filter(o => sites.has(o.site)), { commune: n.commune });
+    const pts = res.points.map(p => Object.assign(p, { d: loin(n.REF.find(x => x.site === p.code)) })).sort((a, b) => a.d - b.d);
+    const pastille = (l, grand) => `<span class="mq-lettre${grand ? " grand" : ""}" style="background:${COULEUR[l] || "#9CA3AF"}">${esc(l || "?")}</span>`;
+    el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>Météo de mon quartier</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} point${pts.length > 1 ? "s" : ""} de tri à moins de ${esc(distance(rayon))}</span></div></div>`
+      + (pts.length ? `<ul class="mq-liste">${pts.map(p => `<li>${pastille(p.lettre)}<span><b>${esc(p.nom)}</b><span class="petit">${esc(distance(Math.round(p.d)))}${p.dernier ? " · relevé " + esc(quand(p.dernier)) : " · jamais relevé"}</span></span></li>`).join("")}</ul>`
+        : `<p class="petit al-aide">Aucun point de tri enregistré près de chez vous.</p>`)
+      + `<p class="petit al-aide">Une photo avec « Relever un point de tri » met cette météo à jour.</p>`;
+    el.hidden = false;
+  } catch (e) { /* météo indisponible : la liste des signalements suffit */ }
 }
