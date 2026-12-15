@@ -110,7 +110,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-4a566c1";
+const VERSION = "pilote-7aa8684";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
@@ -137,11 +137,6 @@ function brancherSignaler(conf, ouvrir) {
     let b = document.getElementById("mes-sig"); const n = signaler.mesSignalements(conf).length, br = signaler.brouillon();
     const nn = signaler.nbNotifs(conf);   // 🔔 : la mairie a avancé, ou a répondu à la demande de référent
     t.classList.toggle("notif", nn > 0);
-    // Badge permanent (15/12, sixtine) : nombre de signalements en cours de ce téléphone (rouge s'il y a du nouveau).
-    const enCours = signaler.mesSignalements(conf).filter(s => !["regle", "refuse", "transmis", "annule", "retire"].includes(s.etat)).length;
-    let bd = t.querySelector(".sg-badge"); const v = enCours || (nn ? "🔔" : "");
-    t.classList.toggle("avec-badge", !!v);
-    if (!v) { if (bd) bd.remove(); } else { if (!bd) { bd = document.createElement("span"); bd.className = "sg-badge"; t.append(bd); } bd.textContent = v; bd.title = enCours ? enCours + " signalement(s) en cours" : "Du nouveau"; }
     if (!n && !br && !nn) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "mes-sig"; b.className = "mes-sig"; t.after(b); }
     b.onclick = () => signaler.brouillon() ? signaler.photo(conf, mes) : signaler.ouvrirMes(conf, mes);
