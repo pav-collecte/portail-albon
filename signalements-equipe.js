@@ -23,7 +23,7 @@ const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = M
 const ordre = (a, b) => (PRIO[b.priorite] || 1) - (PRIO[a.priorite] || 1) || (b.compteur || 1) - (a.compteur || 1) || String(b.date).localeCompare(String(a.date));
 const ouverts = () => LISTE.filter(s => s.etat === "recu" || s.etat === "encours").sort(ordre);
 const clos = () => LISTE.filter(s => !(s.etat === "recu" || s.etat === "encours")).sort((a, b) => String(b.maj || b.date).localeCompare(String(a.maj || a.date)));
-const badge = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Urgent · ${s.compteur} habitants</span>` : s.priorite === "haute" ? `<span class="sg-prio haute">Priorité haute · ${s.compteur} habitants</span>` : (s.compteur > 1 ? `<span class="sg-prio">×${s.compteur}</span>` : "");
+const badge = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Urgent · ${s.compteur} habitants</span>` : s.priorite === "haute" ? `<span class="sg-prio haute">Priorité haute · ${s.compteur} habitant${s.compteur > 1 ? "s" : ""}</span>` : (s.compteur > 1 ? `<span class="sg-prio">×${s.compteur}</span>` : "");
 
 export function ouvrir(code, id) {
   CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
@@ -39,7 +39,7 @@ export function ouvrir(code, id) {
 
 async function charger(id, message) {
   if (!LISTE.length) ZONE.innerHTML = `<p class="petit al-aide">Lecture des signalements…</p>`;
-  try { const r = await appelSignal("signalements_liste", { code: CODE }); LISTE = r.signalements || []; }
+  try { const r = await appelSignal("signalements_liste", { code: CODE }); LISTE = r.signalements || []; REFS = r.referents || []; }
   catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const s = id && LISTE.find(x => x.id === String(id));
   if (s) fiche(s); else dessiner(message);
@@ -56,13 +56,38 @@ function ligne(s) {
     + (s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : "") + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span></button>`;
 }
 function dessiner(message) {
-  ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "") + onglets() + `<div data-vue-corps></div>`;
+  ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "") + demandesRef() + onglets() + `<div data-vue-corps></div>`;
+  brancherRef();
   ZONE.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { VUE = b.dataset.vue; dessiner(); });
   const c = ZONE.querySelector("[data-vue-corps]");
   if (VUE === "carte") return carte(c);
   const l = VUE === "clos" ? clos() : ouverts();
   c.innerHTML = l.length ? l.map(ligne).join("") : `<p class="petit al-aide">${VUE === "clos" ? "Aucun signalement clos." : "Rien à traiter pour le moment."}</p>`;
   c.querySelectorAll("[data-id]").forEach(b => b.onclick = () => fiche(LISTE.find(x => x.id === b.dataset.id)));
+}
+
+/* ── Demandes de référent de quartier (15/12) : un habitant propose son aide ; accepter lui envoie son accès par e-mail
+ * (Tournée Collecte pour la météo des points de tri + « Mon quartier ») ; refuser efface son prénom et son e-mail. ── */
+let REFS = [];
+function demandesRef() {
+  if (!REFS.length) return "";
+  return `<div class="sg-demandes"><b>🙋 ${REFS.length > 1 ? REFS.length + " habitants veulent" : "Un habitant veut"} devenir référent${REFS.length > 1 ? "s" : ""} de quartier</b>`
+    + REFS.map(x => `<div class="sg-demande" data-ref="${esc(x.code)}"><div><b>${esc(x.nom)}</b> <span class="petit">${esc(x.email)}</span><br><span class="petit">${x.adresse ? "Près de " + esc(x.adresse) + " · " : ""}${esc(quand(x.date))}</span></div>`
+      + `<div class="sg-demande-btn"><button type="button" class="second" data-refuser>Refuser</button><button type="button" class="al-publier" data-accepter>Accepter</button></div><p class="petit" data-rmsg></p></div>`).join("")
+    + `<p class="petit al-aide">Accepter lui envoie son accès personnel par e-mail : photos des points de tri (météo, podium) et signalements de son quartier.</p></div>`;
+}
+function brancherRef() {
+  ZONE.querySelectorAll("[data-ref]").forEach(d => {
+    const go = async (decision, bt) => {
+      const msg = d.querySelector("[data-rmsg]");
+      if (decision === "refuser" && bt.dataset.sur !== "1") { bt.dataset.sur = "1"; bt.textContent = "Confirmer le refus"; return; }
+      d.querySelectorAll("button").forEach(b => b.disabled = true); msg.textContent = "…";
+      try { const r = await appelSignal("referent_decider", { code: CODE, ref: d.dataset.ref, decision }); dispatchEvent(new Event("pav-signalements")); charger(null, r.message); }
+      catch (e) { msg.textContent = e.message; d.querySelectorAll("button").forEach(b => b.disabled = false); }
+    };
+    d.querySelector("[data-accepter]").onclick = e => go("accepter", e.currentTarget);
+    d.querySelector("[data-refuser]").onclick = e => go("refuser", e.currentTarget);
+  });
 }
 
 /* ── Carte (Leaflet, chargé à la demande) ── */

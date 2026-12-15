@@ -11,7 +11,7 @@ const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 
 /* Tuile « Signalements » (droit « signalements ») : liste, carte et fiche des signalements des habitants. */
 const SIGNAL_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
 /* Lien des e-mails envoyés à l'équipe : ?signalement=<n°> ouvre la fiche (après le code s'il n'est pas encore donné). */
-let SIGNAL_DEMANDE = (() => { try { const v = new URLSearchParams(location.search).get("signalement"); return /^[0-9]{1,8}$/.test(v || "") ? v : ""; } catch { return ""; } })();
+let SIGNAL_DEMANDE = (() => { try { const q = new URLSearchParams(location.search), v = q.get("signalement"); return /^[0-9]{1,8}$/.test(v || "") ? v : q.get("referents") === "1" ? "referents" : ""; } catch { return ""; } })();
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let CONF = {}, CLE = "pav-portail-code";
@@ -40,7 +40,7 @@ const rubrique = v => { const r = document.getElementById("rubrique-habitants");
 export async function afficher(el, porte) {
   const code = lire();
   if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
-    if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }
+    if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = SIGNAL_DEMANDE === "referents" ? "Saisissez votre code pour voir les demandes de référent." : "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }
     return; }
   porte.hidden = true;
   el.hidden = false; el.innerHTML = `<p class="petit clair">Ouverture de vos outils…</p>`;
@@ -49,18 +49,23 @@ export async function afficher(el, porte) {
   catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
   if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; rubrique(false); return; }
   rubrique(true);
-  const outils = outilsVisibles(CONF, p.droits), alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements");
+  const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
+  // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
+  const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Relever un point de tri" }) : t);
   el.innerHTML = `<p class="reserve">${CADENAS}Réservé aux élus et agents</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
-    + (outils.length || alertes || signal ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+    + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
-      + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "") + `</div>`
+      + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
+      + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Mon quartier</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { ecrire(null); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
+  const bq = el.querySelector("[data-quartier]");
+  if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code));
   const bs = el.querySelector("[data-signalements]");
   if (bs) {
     bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
@@ -81,7 +86,7 @@ let COMPTE_BRANCHE = false;
 async function compteSignal(bouton, code) {
   let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
   let p = bouton.querySelector(".sg-compte");
-  const n = r.nouveaux || 0;
+  const n = (r.nouveaux || 0) + (r.demandes || 0);   // nouveaux signalements + demandes de référent
   if (!n && !r.urgents) { if (p) p.remove(); bouton.setAttribute("aria-label", "Signalements"); return; }
   if (!p) { p = document.createElement("span"); p.className = "sg-compte"; bouton.querySelector(".pastille").appendChild(p); }
   p.textContent = n > 99 ? "99+" : String(n || r.urgents); p.classList.toggle("urgent", !!r.urgents);

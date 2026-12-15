@@ -306,6 +306,7 @@ async function envoyer(s) {
   const m = memoire(), nom = (categories(CONF).find(c => c.id === s.categorie) || {}).nom || "", b = BR;
   const corps = { appareil: m.appareil, categorie: s.categorie, photo: b.photo, vignette: b.vignette, commentaire: s.commentaire, lieu: s.lieu || (POS && POS.manuel ? "Point placé sur la carte" : ""),
     lat: POS && POS.lat, lon: POS && POS.lon, precision: POS && POS.precision };
+  if (codeGarde()) corps.code = codeGarde();   // référent de quartier : son envoi est marqué et passe en priorité (le serveur vérifie)
   maj = () => {};
   ZONE.innerHTML = `<p class="petit al-aide">Envoi…</p>`;
   let r;
@@ -336,7 +337,9 @@ async function envoyer(s) {
     <h3>Merci, c'est envoyé</h3>
     <p>${r.compteur > 1 ? `Ce problème avait déjà été signalé : votre envoi <b>renforce l'alerte</b> (${r.compteur} habitants).` : `Signalement <b>n° ${esc(r.id)}</b> transmis à la mairie.`}</p>
     <form class="sg-prevenir" data-prevenir><label class="petit">Être prévenu par e-mail quand c'est réglé (facultatif)<input type="email" name="email" autocomplete="email" placeholder="vous@exemple.fr"></label><button type="submit" class="second">Me prévenir</button><span class="petit" data-pmsg></span></form>
+    ${inviter(s.categorie) ? blocInvitation() : ""}
     ${boutonsFin(cleL)}</div>`;
+  brancherInvitation({ lat: POS && POS.lat, lon: POS && POS.lon, adresse: s.adresse || corps.lieu, signalement: r.id });
   const f = ZONE.querySelector("[data-prevenir]");
   f.onsubmit = async e => {
     e.preventDefault(); const em = f.email.value.trim(), msg = f.querySelector("[data-pmsg]");
@@ -375,6 +378,52 @@ function confirmerAnnulation(bouton, zoneMsg, fini) {
     .catch(e => { bouton.disabled = false; if (zoneMsg) zoneMsg.textContent = e.message; });
 }
 
+/* ── Devenir référent de quartier (15/12, demande de sixtine) ──
+ * Point d'accroche : juste après un signalement de point de tri ou de dépôt (poubelles), l'habitant est invité à devenir référent.
+ * Un référent prend de temps en temps une photo des points de tri (elle alimente la météo des points de tri et le podium),
+ * suit les signalements de son quartier et ses envois passent en priorité. La mairie accepte ou refuse dans son appli. */
+const cleRef = () => "pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune");
+const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune")) || ""; } catch { return ""; } };
+const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && !codeGarde() && (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })();
+const POUBELLE = /tri|poubel|d[ée]chet|ordure|conteneur|verre|emballage|encombrant|d[ée]p[oô]t/i;
+function inviter(cat) { if (!referentsOuverts()) return false; const c = categories(CONF).find(x => x.id === cat) || {}; return POUBELLE.test((c.id || "") + " " + (c.nom || "")); }
+const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des points de tri"; };
+const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
+  <p>Devenez <b>référent de votre quartier</b> : une photo du point de tri de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
+  <button type="button" class="al-publier" data-referent>Devenir référent</button></div>`;
+function brancherInvitation(lieu) { const bt = ZONE.querySelector("[data-referent]"); if (bt) bt.onclick = () => formReferent(lieu || {}); }
+function formReferent(lieu) {
+  titre("Devenir référent");
+  ZONE.innerHTML = `<form class="sg-ref-form" data-ref-form novalidate>
+    <p>Un référent de quartier, c'est un habitant qui donne un coup de main à la mairie :</p>
+    <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs) ;</li>
+      <li>📍 il voit les signalements autour de chez lui et dit si c'est toujours là ou réglé ;</li>
+      <li>⭐ ses signalements arrivent en priorité.</li></ul>
+    <p class="petit al-aide">La mairie valide votre demande et vous envoie votre accès par e-mail. Vous pouvez arrêter quand vous voulez.</p>
+    <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" required></label>
+    <label class="petit">Votre e-mail<input type="email" name="email" maxlength="120" autocomplete="email" placeholder="vous@exemple.fr" required></label>
+    <label class="sg-accord petit"><input type="checkbox" name="accord"> J'accepte que la mairie garde mon prénom et mon e-mail pour ce rôle (effacés si la demande est refusée ou si j'arrête).</label>
+    <p class="al-msg ko" data-rmsg hidden></p>
+    <div class="sg-fin"><button type="button" class="second" data-retour>Plus tard</button><button type="submit" class="al-publier">Envoyer ma demande</button></div></form>`;
+  const f = ZONE.querySelector("[data-ref-form]"), msg = f.querySelector("[data-rmsg]");
+  const dire = t => { msg.hidden = !t; msg.textContent = t || ""; };
+  f.querySelector("[data-retour]").onclick = () => liste();
+  f.onsubmit = async e => {
+    e.preventDefault(); debloquerSon();
+    const prenom = f.prenom.value.trim(), email = f.email.value.trim();
+    if (prenom.length < 2) { dire("Indiquez votre prénom."); f.prenom.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { dire("Adresse e-mail incomplète."); f.email.focus(); return; }
+    if (!f.accord.checked) { dire("Cochez la case pour que la mairie puisse garder votre prénom et votre e-mail."); return; }
+    dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Envoi…";
+    try {
+      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, email, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
+      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
+      sonOk();
+      ZONE.innerHTML = `<div class="sg-merci"><h3>Merci ${esc(prenom)} !</h3><p>${esc(r.message || "Demande envoyée. La mairie vous répondra par e-mail.")}</p>${boutonsFin()}</div>`; brancherFin();
+    } catch (x) { sonRefus(); dire(x.message || "Envoi impossible pour le moment."); bt.disabled = false; bt.textContent = "Envoyer ma demande"; }
+  };
+}
+
 /* ── Mes signalements : gardés sur ce téléphone, état relu sur le serveur ── */
 // Terminés = plus rien à attendre de la mairie : effaçables de l'historique du téléphone (demande de sixtine du 15/12).
 const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(s.etat);
@@ -392,6 +441,7 @@ async function liste() {
         : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`)
       + (l.some(finis) ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien sg-annuler" data-effacer>Effacer l'historique (${l.filter(finis).length} terminé${l.filter(finis).length > 1 ? "s" : ""})</button></p>` : "");
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
+    if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`); brancherInvitation({}); }
     const ef = ZONE.querySelector("[data-effacer]");
     if (ef) ef.onclick = () => {   // 2 appuis ; seuls les signalements terminés partent, ceux en cours restent suivis
       if (!ef.dataset.sur) { ef.dataset.sur = "1"; ef.classList.add("rouge"); ef.textContent = "Toucher encore pour effacer de ce téléphone"; setTimeout(() => { if (ef.isConnected && ef.dataset.sur) { delete ef.dataset.sur; dessiner(""); } }, 4000); return; }

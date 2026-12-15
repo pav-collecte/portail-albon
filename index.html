@@ -200,6 +200,15 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 /* Signaler un problème (signaler.js) et écran Signalements de l'équipe (signalements-equipe.js) */
 .tuile.signaler { grid-column: 1 / -1; min-height: 84px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; background: #C2410C; color: #fff; }
 .pastille { position: relative; }
+.sg-ref { margin: 16px 0 4px; padding: 14px; border-radius: 14px; background: #EAF3EC; border: 2px solid #2E7D4F; text-align: left; }
+.sg-ref p { margin: 0 0 8px; } .sg-ref .al-publier { width: 100%; }
+.sg-ref-form label { display: block; margin: 10px 0; } .sg-ref-form input:not([type=checkbox]) { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+.sg-ref-liste { padding-left: 4px; list-style: none; } .sg-ref-liste li { margin: 6px 0; }
+.sg-accord { display: flex !important; gap: 8px; align-items: flex-start; } .sg-accord input { margin-top: 3px; }
+.sg-demandes { margin: 0 0 12px; padding: 12px; border-radius: 14px; background: #EAF3EC; border: 2px solid #2E7D4F; }
+.sg-demande { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid rgba(0,0,0,.08); }
+.sg-demande:first-of-type { border-top: 0; } .sg-demande-btn { display: flex; gap: 8px; } .sg-demande [data-rmsg] { flex-basis: 100%; margin: 0; }
+.sg-quartier-btn { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; } .sg-quartier-btn button { padding: 6px 10px; font-size: 14px; }
 .sg-effacer { text-align: center; margin: 14px 0 4px; }
 .sg-compte { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #E8B000; color: #1F3A2E; font: 800 13px/22px var(--font); text-align: center; box-shadow: 0 0 0 2px #fff; }
 .sg-compte.urgent { background: #D42020; color: #fff; animation: sg-clign 1.2s ease-in-out infinite; }
@@ -288,7 +297,7 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
     <button type="button" data-installer>Installer</button>
     <button type="button" data-masquer aria-label="Masquer">×</button>
   </div>
-  <div class="demo" id="demo" hidden>Démonstration : données d'exemple. Codes DEMO-ELU ou DEMO-AGENT.</div>
+  <div class="demo" id="demo" hidden>Démonstration : données d'exemple. Codes DEMO-ELU, DEMO-AGENT ou DEMO-REF (référent de quartier).</div>
   <main>
     <section class="alertes" id="alertes" aria-label="Alertes de la commune" aria-live="polite" hidden></section>
     <section class="carte" id="nouvelles" aria-label="Dernières nouvelles" hidden></section>

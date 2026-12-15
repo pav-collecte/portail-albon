@@ -3,6 +3,7 @@
 const PERSONNES = {
   "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles", "alertes", "alertes_reseaux", "signalements"] },
   "DEMO-AGENT": { nom: "Paul", role: "agent", droits: ["collecte", "signalements"] },
+  "DEMO-REF": { nom: "Léa", role: "référent de quartier", droits: ["collecte", "referent"] },
 };
 const p2 = n => String(n).padStart(2, "0");
 /* Date « naïve » (heure de la mairie, sans fuseau), comme le serveur : AAAA-MM-JJTHH:MM. */
@@ -68,14 +69,24 @@ const SIG = [
   { id: "0121", date: ilya(400), categorie: "route", nom: "Route, trottoir", lat: 45.2440, lon: 4.8610, precision: 5, adresse: "Rue du Lavoir", commentaire: "", etat: "regle", compteur: 2, priorite: "normale", vignette: VIGN("#5a6067") },
 ];
 let NUM = 143;
+let REFS = [{ code: "ALB-K7P3QD", nom: "Jules", email: "jules@exemple.fr", date: new Date(Date.now() - 3 * 3600000).toISOString(), adresse: "Place de l'Église" }];
 export async function repondreSignal(b) {
   await new Promise(ok => setTimeout(ok, 400));
+  if (b.action === "referent_liste" || b.action === "referent_confirmer") {
+    if (String(b.code || "").trim().toUpperCase() !== "DEMO-REF") return { ok: false, message: "Code inconnu ou suspendu." };
+    if (b.action === "referent_liste") return { ok: true, nom: "Léa", rayon: 800, signalements: SIG.filter(s => ["recu", "encours", "transmis"].includes(s.etat)).map((s, i) => ({ id: s.id, date: s.date, nom: s.nom, adresse: s.adresse, etat: s.etat, compteur: s.compteur, distance: 120 + i * 140, confirme: !!s.confirme })) };
+    const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
+    if (b.quoi === "toujours") { if (s.confirme) return { ok: true, deja: true, message: "Déjà confirmé. Merci !" }; s.confirme = true; s.compteur++; if (s.priorite === "normale") s.priorite = "haute"; return { ok: true, message: "Merci : la mairie voit que c'est toujours là." }; }
+    return { ok: true, message: "Merci : la mairie est prévenue." };
+  }
+  if (b.action === "referent_demande") return { ok: true, message: "Démonstration : demande envoyée. La mairie vous répondrait par e-mail." };
+  if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }
   const equipe = ["signalements_liste", "signalement_photo", "signalement_maj"];
   if (equipe.includes(b.action)) {
     const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
     if (!p) return { ok: false, message: "Code inconnu." };
-    if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length }; }
-    if (b.action === "signalements_liste") return { ok: true, signalements: SIG };
+    if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length, demandes: REFS.length }; }
+    if (b.action === "signalements_liste") return { ok: true, signalements: SIG, referents: REFS };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (b.action === "signalement_photo") return { ok: true, photo: s.vignette };
     Object.assign(s, { etat: b.etat, message: b.message, transmis: b.transmis || "", par: p.nom, maj: new Date().toISOString() });
