@@ -4,6 +4,28 @@
 const S = (d, t) => `<svg class="sg-dessin" aria-hidden="true" viewBox="0 0 48 48" width="44" height="44">${t ? `<title>${t}</title>` : ""}${d}</svg>`;
 
 const DESSINS = [
+  // Stationnement gênant : voiture garée sur le trottoir, panneau d'interdiction.
+  [/stationnement|parking|v[ée]hicule|voiture|ventouse/i, S(`
+    <circle cx="38" cy="11" r="7.5" fill="#fff" stroke="#c0392b" stroke-width="2.4"/><text x="38" y="15" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4f80" font-family="Arial">P</text><path d="M32.8 5.8l10.4 10.4" stroke="#c0392b" stroke-width="2.4"/>
+    <path d="M2 40h44" stroke="#9aa0a8" stroke-width="3"/><path d="M2 36h20" stroke="#c9c2b2" stroke-width="5"/>
+    <path d="M7 34l3-7c.6-1.4 1.8-2 3.2-2h11.6c1.4 0 2.6.6 3.2 2l3 7v4H7z" fill="#E8792B" stroke="#8a3d0c" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M12 27.5h14l2 5H10z" fill="#bfe0f5"/><circle cx="12.5" cy="38.5" r="3" fill="#2b2b2b"/><circle cx="26.5" cy="38.5" r="3" fill="#2b2b2b"/>`, "Stationnement gênant")],
+  // Animal errant, blessé ou mort ; déjections.
+  [/animal|chien|chat|d[ée]jection|crotte|nuisible|\brats?\b/i, S(`
+    <ellipse cx="24" cy="31" rx="9" ry="8" fill="#7a5a2a"/><ellipse cx="13" cy="20" rx="4" ry="5" fill="#7a5a2a"/><ellipse cx="21" cy="14" rx="4" ry="5" fill="#7a5a2a"/><ellipse cx="29" cy="14" rx="4" ry="5" fill="#7a5a2a"/><ellipse cx="36" cy="20" rx="4" ry="5" fill="#7a5a2a"/>`, "Animal")],
+  // Bruit, nuisance sonore.
+  [/bruit|nuisance|sonore|tapage/i, S(`
+    <path d="M8 19h8l10-8v26l-10-8H8z" fill="#3b4652" stroke="#1f2a33" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M31 17c3 3 3 11 0 14M35 13c5 5 5 17 0 22M39 9c7 7 7 23 0 30" fill="none" stroke="#c0392b" stroke-width="2.2" stroke-linecap="round"/>`, "Bruit")],
+  // Neige, verglas.
+  [/neige|verglas|gel|d[ée]neigement/i, S(`
+    <path d="M24 5v38M7.5 14.5l33 19M7.5 33.5l33-19" stroke="#3b82c4" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M19 8l5 4 5-4M19 40l5-4 5 4M8.5 21l6-1-2-6M39.5 27l-6 1 2 6M8.5 27l6 1-2 6M39.5 21l-6-1 2-6" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round"/>`, "Neige")],
+  // Signalisation : panneau tordu ou feu en panne.
+  [/signalisation|feu|marquage|passage pi[ée]ton/i, S(`
+    <path d="M24 44V22" stroke="#6b6b6b" stroke-width="2.6" stroke-linecap="round"/><path d="M22 44h4" stroke="#6b6b6b" stroke-width="3"/>
+    <path d="M24 4 L40 22 L8 22 Z" transform="rotate(14 24 16)" fill="#fff" stroke="#c0392b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M24 11v6M24 19.5v.5" transform="rotate(14 24 16)" stroke="#1f2a33" stroke-width="2.4" stroke-linecap="round"/>`, "Signalisation")],
   // Point de tri : conteneur vert qui déborde, couvercle soulevé, sacs et canette par terre, mouches et odeur.
   [/tri|poubel|conteneur|verre|emballage|ordure|bac/i, S(`
     <path d="M9 11c1.5-2 3-2 4.5 0M14 8c1.5-2 3-2 4.5 0" fill="none" stroke="#8a9a3c" stroke-width="1.6" stroke-linecap="round"/>

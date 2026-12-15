@@ -35,9 +35,10 @@ function notes(liste, type, vol, vib) {
 const sonOk = () => notes([[880, 0, 0.28], [1318.5, 0.13, 0.28]], "sine", 0.3, 60);
 const sonAttente = () => notes([[220, 0, 0.18], [220, 0.24, 0.18], [147, 0.48, 0.55]], "square", 0.25, [250, 100, 250, 100, 400]);
 const sonRefus = () => notes([[392, 0, 0.32], [262, 0.18, 0.32]], "triangle", 0.35, [120, 80, 120]);
+const TUILES_CAT = 6;   // grandes tuiles ; les catégories suivantes sont dans la liste « Autre problème »
 export const categories = conf => {
   const l = conf && conf.signalements && Array.isArray(conf.signalements.categories) ? conf.signalements.categories.filter(c => c && /^[a-z0-9-]{1,30}$/.test(c.id) && c.nom) : [];
-  return l.length ? l.slice(0, 8) : CATEGORIES;
+  return l.length ? l.slice(0, 20) : CATEGORIES;
 };
 export const actif = conf => !!(conf && conf.signalements && (conf.signalements.endpoint || conf.signalements.demo));
 
@@ -190,16 +191,28 @@ function reprise(b) {
   ZONE.querySelector("[data-nouvelle]").onclick = async () => { await oublierBrouillon(); FEN.querySelector("[data-fermer]").click(); ouvrirAppareil(); };
 }
 
-/* Supprimer la photo pas encore envoyée (demande de sixtine) : en deux appuis, effacée du téléphone. */
+/* Confirmation claire (15/12, sixtine trouvait « Confirmer l'annulation » peu intuitif) : le lien laisse la place à une
+ * question et deux boutons distincts, « Non, garder » et « Oui, … » (rouge). */
+function confirmer(bouton, question, oui, action) {
+  const suite = bouton.nextElementSibling;
+  if (suite && suite.classList.contains("sg-conf")) return;
+  bouton.hidden = true;
+  bouton.insertAdjacentHTML("afterend", `<div class="sg-conf" role="alertdialog" aria-label="${esc(question)}"><p>${esc(question)}</p>`
+    + `<div class="sg-conf-btn"><button type="button" class="second" data-non>Non, garder</button><button type="button" class="sg-oui" data-oui>${esc(oui)}</button></div></div>`);
+  const box = bouton.nextElementSibling;
+  box.querySelector("[data-non]").onclick = () => { box.remove(); bouton.hidden = false; bouton.focus(); };
+  const ok = box.querySelector("[data-oui]"); ok.focus();
+  ok.onclick = () => { box.querySelectorAll("button").forEach(b => b.disabled = true); action(() => { box.remove(); bouton.hidden = false; }); };
+}
+/* Supprimer la photo pas encore envoyée (demande de sixtine) : confirmée, effacée du téléphone. */
 function brancherSuppr() {
   const bt = ZONE.querySelector("[data-suppr]"); if (!bt) return;
-  bt.onclick = async () => {
-    if (bt.dataset.sur !== "1") { bt.dataset.sur = "1"; bt.textContent = "Confirmer : supprimer la photo"; bt.classList.add("rouge"); return; }
+  bt.onclick = () => confirmer(bt, "Supprimer cette photo ? Elle ne sera pas envoyée.", "Oui, supprimer", async () => {
     await oublierBrouillon(); finGps(); clearTimeout(minuterie); maj = () => {};
     ZONE.innerHTML = `<div class="sg-merci"><h3>Photo supprimée</h3><p>Elle est effacée de ce téléphone, rien n'a été envoyé.</p><button type="button" class="al-publier" data-ok>Terminé</button></div>`;
     ZONE.querySelector("[data-ok]").onclick = () => FEN.querySelector("[data-fermer]").click();
     if (SUIVI) SUIVI();
-  };
+  });
 }
 
 async function choisir(fichier) {
@@ -224,7 +237,8 @@ function formulaire(b) {
       <label class="petit">Ou décrivez le lieu en une ligne<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…" value="${esc(b.lieu || "")}"></label>
     </div>
     <h3 class="sg-q">C'est quoi le problème ?</h3>
-    <div class="sg-cats invite">${cats.map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${dessin(c)}<span>${esc(c.nom)}</span></button>`).join("")}</div>
+    <div class="sg-cats invite">${cats.slice(0, TUILES_CAT).map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${dessin(c)}<span>${esc(c.nom)}</span></button>`).join("")}</div>
+    ${cats.length > TUILES_CAT ? `<label class="sg-plus"><span>Autre problème :</span><select data-cat-liste><option value="">choisir dans la liste…</option>${cats.slice(TUILES_CAT).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join("")}</select></label>` : ""}
     <p class="petit al-aide" data-aide>Touchez le bon bouton : c'est envoyé.</p>
     <button type="button" class="lien-clair sg-lien" data-mot>+ Ajouter un mot (facultatif)</button>
     <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
@@ -293,6 +307,11 @@ function formulaire(b) {
     if (!mot) return envoyerAvec(x.dataset.cat);
     choisie = x.dataset.cat; BR.categorie = choisie; garderBrouillon(); ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y === x)));
   }; });
+  // Liste « Autre problème » (catégories au-delà des 6 tuiles, 15/12) : même effet qu'un appui sur une tuile.
+  const liste = q("[data-cat-liste]");
+  if (liste) { if (choisie && [...liste.options].some(o => o.value === choisie)) liste.value = choisie;
+    liste.onchange = () => { const v = liste.value; if (!v) return; if (!mot) return envoyerAvec(v);
+      choisie = v; BR.categorie = v; garderBrouillon(); ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", "false")); }; }
   const ouvrirMot = () => {
     mot = true; q("[data-mot]").hidden = true; q("[data-zone-mot]").hidden = false; q("[data-envoyer]").hidden = false;
     q("[data-aide]").textContent = "Choisissez la catégorie, écrivez votre mot, puis « Envoyer ».";
@@ -373,10 +392,13 @@ async function annulerEnvoi(cleLocale) {
   Object.assign(s, { etat: r.etat === "retire" ? "retire" : "annule" }); garder(m); return r.message || "C'est annulé.";
 }
 function confirmerAnnulation(bouton, zoneMsg, fini) {
-  if (bouton.dataset.sur !== "1") { bouton.dataset.sur = "1"; bouton.textContent = /Supprimer/.test(bouton.textContent) ? "Confirmer : supprimer" : "Confirmer l'annulation"; bouton.classList.add("rouge"); return; }
-  bouton.disabled = true; if (zoneMsg) zoneMsg.textContent = "…";
-  annulerEnvoi(bouton.dataset.annuler).then(t => { bouton.dataset.fait = t; if (SUIVI) SUIVI(); fini(t); })
-    .catch(e => { bouton.disabled = false; if (zoneMsg) zoneMsg.textContent = e.message; });
+  const local = /Supprimer/.test(bouton.textContent);
+  confirmer(bouton, local ? "Supprimer ce signalement ? Il n'est pas encore parti : il ne sera pas envoyé." : "Annuler ce signalement ? La mairie ne s'en occupera pas.",
+    local ? "Oui, supprimer" : "Oui, annuler", remettre => {
+      if (zoneMsg) zoneMsg.textContent = "…";
+      annulerEnvoi(bouton.dataset.annuler).then(t => { bouton.dataset.fait = t; if (SUIVI) SUIVI(); fini(t); })
+        .catch(e => { remettre(); if (zoneMsg) zoneMsg.textContent = e.message; });
+    });
 }
 
 /* ── Devenir référent de quartier (15/12, demande de sixtine) ──
@@ -463,10 +485,9 @@ async function liste() {
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
     if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`); brancherInvitation({}); }
     const ef = ZONE.querySelector("[data-effacer]");
-    if (ef) ef.onclick = () => {   // 2 appuis ; seuls les signalements terminés partent, ceux en cours restent suivis
-      if (!ef.dataset.sur) { ef.dataset.sur = "1"; ef.classList.add("rouge"); ef.textContent = "Toucher encore pour effacer de ce téléphone"; setTimeout(() => { if (ef.isConnected && ef.dataset.sur) { delete ef.dataset.sur; dessiner(""); } }, 4000); return; }
+    if (ef) ef.onclick = () => confirmer(ef, "Effacer les signalements terminés de ce téléphone ? Ceux en cours restent.", "Oui, effacer", () => {
       const m = memoire(); m.liste = m.liste.filter(x => !finis(x)); garder(m); dessiner("Historique effacé de ce téléphone (les signalements en cours restent)."); if (SUIVI) SUIVI();
-    };
+    });
   };
   dessiner("Mise à jour…");
   await vider(CONF);
