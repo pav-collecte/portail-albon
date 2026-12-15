@@ -110,7 +110,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-69e968e";
+const VERSION = "pilote-008e09e";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
@@ -137,7 +137,7 @@ function brancherSignaler(conf, ouvrir) {
     let b = document.getElementById("mes-sig"); const n = signaler.mesSignalements(conf).length, br = signaler.brouillon();
     const nn = signaler.nbNotifs(conf);   // 🔔 : la mairie a avancé, ou a répondu à la demande de référent
     t.classList.toggle("notif", nn > 0);
-    if (!n && !br && !nn) { if (b) b.remove(); return; }
+    if (!n && !br && !nn) { if (b) b.remove(); const bn = document.getElementById("sg-notif"); if (bn) bn.remove(); return; }
     if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "mes-sig"; b.className = "mes-sig"; t.after(b); }
     b.onclick = () => signaler.brouillon() ? signaler.photo(conf, mes) : signaler.ouvrirMes(conf, mes);
     b.textContent = br ? "📷 Une photo attend d'être envoyée" : "Mes signalements (" + n + ")";
@@ -146,7 +146,15 @@ function brancherSignaler(conf, ouvrir) {
     let ban = document.getElementById("sg-notif");
     if (!nn) { if (ban) ban.remove(); }
     else {
-      if (!ban) { ban = document.createElement("button"); ban.type = "button"; ban.id = "sg-notif"; ban.className = "sg-notif"; (document.getElementById("rubrique-habitants") || t).before(ban); ban.onclick = () => signaler.ouvrirMes(conf, mes); }
+      if (!ban) { ban = document.createElement("button"); ban.type = "button"; ban.id = "sg-notif"; ban.className = "sg-notif"; (document.getElementById("rubrique-habitants") || t).before(ban); ban.onclick = () => {
+        // « Vous êtes référent ! » : on va droit aux nouveaux outils (sixtine) ; sinon, Mes signalements.
+        if (signaler.notifReferent(conf) === "referent") {
+          const change = signaler.acquitterReferent(conf); mes();
+          const o = document.getElementById("outils");
+          const aller = () => { o.scrollIntoView({ behavior: "smooth", block: "start" }); o.classList.add("outils-eclair"); setTimeout(() => o.classList.remove("outils-eclair"), 2000); };
+          if (change) equipe.afficher(o, document.getElementById("porte")).then(aller); else aller();
+        } else signaler.ouvrirMes(conf, mes);
+      }; }
       const nr = signaler.notifReferent(conf), autres = nn - (nr ? 1 : 0);
       ban.innerHTML = `<span class="sg-notif-cloche" aria-hidden="true">🔔</span><span><b>${nr === "referent" ? "Vous êtes référent !" : nr === "refus" ? "La mairie a répondu à votre demande" : "Du nouveau sur vos signalements"}</b>`
         + `<small>${nr && autres > 0 ? "Et " + autres + " signalement" + (autres > 1 ? "s ont" : " a") + " bougé · " : !nr ? nn + " signalement" + (nn > 1 ? "s ont" : " a") + " bougé · " : ""}Toucher pour voir</small></span>`;

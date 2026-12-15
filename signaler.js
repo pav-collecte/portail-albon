@@ -460,6 +460,12 @@ const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(
  * À l'ouverture et au retour sur l'appli : état des signalements en cours (ceux qui ont bougé sont marqués « nouveau »)
  * et, si une demande de référent attend, sa réponse. Acceptée → le code est gardé et « Mes outils » s'ouvre tout seul. */
 const cleCode = () => "pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune");
+/* Bandeau « Vous êtes référent ! » touché : la nouvelle est lue ; renvoie le code à ouvrir s'il n'est pas déjà celui du téléphone. */
+export function acquitterReferent(conf) {
+  CONF = conf || CONF; const m = memoire(), code = m.notifCode || ""; delete m.notif; delete m.notifCode; garder(m);
+  if (code) try { const av = localStorage.getItem(cleCode()); if (av && av !== code) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), code); } catch {}
+  return code;
+}
 export const notifReferent = conf => { CONF = conf || CONF; return memoire().notif || ""; };
 export const nbNotifs = conf => { CONF = conf || CONF; const m = memoire(); return m.liste.filter(s => s.nouveau).length + (m.notif ? 1 : 0); };
 export async function verifier(conf) {
