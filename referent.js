@@ -68,7 +68,22 @@ async function meteoQuartier(el, centre, rayon) {
     el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>Météo de mon quartier</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} point${pts.length > 1 ? "s" : ""} de tri à moins de ${esc(distance(rayon))}</span></div></div>`
       + (pts.length ? `<ul class="mq-liste">${pts.map(p => `<li>${pastille(p.lettre)}<span><b>${esc(p.nom)}</b><span class="petit">${esc(distance(Math.round(p.d)))}${p.dernier ? " · relevé " + esc(quand(p.dernier)) : " · jamais relevé"}</span></span></li>`).join("")}</ul>`
         : `<p class="petit al-aide">Aucun point de tri enregistré près de chez vous.</p>`)
+      + `<button type="button" class="sg-btn-meteo" data-meteo-detail><span aria-hidden="true">🌤️</span> Photos et historique de mon quartier</button>`
       + `<p class="petit al-aide">Une photo avec « Relever un point de tri » met cette météo à jour.</p>`;
     el.hidden = false;
+    // Le détail = exactement la page Météo, limitée au quartier (?autour=lat,lon,rayon), en plein écran.
+    const voir = () => pleinEcran(page.split("#")[0].split("?")[0] + "?autour=" + [centre.lat, centre.lon, rayon].map(x => +(+x).toFixed(6)).join(","));
+    el.querySelector("[data-meteo-detail]").onclick = voir;
+    el.querySelector(".mq-tete").onclick = voir; el.querySelector(".mq-tete").style.cursor = "pointer";
   } catch (e) { /* météo indisponible : la liste des signalements suffit */ }
+}
+
+function pleinEcran(u) {
+  const v = document.createElement("div"); v.className = "voile sg-meteo"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Météo de mon quartier");
+  v.innerHTML = `<div class="feuille chat"><div class="chat-tete"><h2>Météo de mon quartier</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>`
+    + `<iframe src="${esc(u)}" title="Météo de mon quartier" referrerpolicy="no-referrer"></iframe></div>`;
+  const fermer = () => { v.remove(); document.removeEventListener("keydown", touche, true); };
+  const touche = e => { if (e.key === "Escape") { e.stopPropagation(); fermer(); } };
+  v.querySelector("[data-fermer]").onclick = fermer; v.onclick = e => { if (e.target === v) fermer(); };
+  document.addEventListener("keydown", touche, true); document.body.appendChild(v);
 }
