@@ -73,7 +73,25 @@
       {
         "id": "autre",
         "nom": "Autre"
+      },
+      {
+        "id": "stationnement-genant",
+        "nom": "Stationnement gênant"
+      },
+      {
+        "id": "fuite-d-eau-inondation",
+        "nom": "Fuite d'eau, inondation"
+      },
+      {
+        "id": "tag-graffiti",
+        "nom": "Tag, graffiti"
+      },
+      {
+        "id": "mobilier-urbain-abime",
+        "nom": "Mobilier urbain abîmé"
       }
-    ]
+    ],
+    "referents": true,
+    "referents_test": true
   }
 }
