@@ -82,7 +82,7 @@ function brancherRef() {
       const msg = d.querySelector("[data-rmsg]");
       if (decision === "refuser" && bt.dataset.sur !== "1") { bt.dataset.sur = "1"; bt.textContent = "Confirmer le refus"; return; }
       d.querySelectorAll("button").forEach(b => b.disabled = true); msg.textContent = "…";
-      try { const r = await appelSignal("referent_decider", { code: CODE, ref: d.dataset.ref, decision }); dispatchEvent(new Event("pav-signalements")); await charger(null, r.message); if (r.lien) lienAcces(r.lien, r.nom); }
+      try { const r = await appelSignal("referent_decider", { code: CODE, ref: d.dataset.ref, decision }); dispatchEvent(new Event("pav-signalements")); await charger(null, r.message); }
       catch (e) { msg.textContent = e.message; d.querySelectorAll("button").forEach(b => b.disabled = false); }
     };
     d.querySelector("[data-accepter]").onclick = e => go("accepter", e.currentTarget);
@@ -91,16 +91,6 @@ function brancherRef() {
 }
 
 /* Accès du référent : aussi à transmettre de la main à la main (SMS, message) si l'e-mail n'arrive pas. */
-function lienAcces(lien, nom) {
-  const m = ZONE.querySelector(".al-msg"); if (!m) return;
-  m.insertAdjacentHTML("afterend", `<div class="sg-lien-acces"><p class="petit">Si l'e-mail n'arrive pas, envoyez-lui ce lien personnel (SMS, message) :</p>
-    <div class="sg-demande-btn">${navigator.share ? `<button type="button" class="second" data-partager>Partager le lien</button>` : ""}<button type="button" class="second" data-copier>Copier le lien</button></div><p class="petit" data-cmsg></p></div>`);
-  const z = ZONE.querySelector(".sg-lien-acces"), dit = t => { z.querySelector("[data-cmsg]").textContent = t; };
-  z.querySelector("[data-copier]").onclick = () => navigator.clipboard.writeText(lien).then(() => dit("Lien copié."), () => dit(lien));
-  const pa = z.querySelector("[data-partager]");
-  if (pa) pa.onclick = () => navigator.share({ title: "Appli de la mairie", text: "Bonjour " + (nom || "") + ", voici votre accès de référent de quartier :", url: lien }).catch(() => {});
-}
-
 /* ── Carte (Leaflet, chargé à la demande) ── */
 const charge = (src, css) => new Promise((ok, ko) => {
   if (css) { if (!document.querySelector(`link[href="${src}"]`)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = src; document.head.appendChild(l); } return ok(); }
