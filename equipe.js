@@ -37,6 +37,13 @@ const CADENAS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 /* Titre « Pour les habitants » : seulement quand le bloc de l'équipe est affiché (pour un habitant, il va de soi). */
 const rubrique = v => { const r = document.getElementById("rubrique-habitants"); if (r) r.hidden = !v; };
 
+let PLACE = null;
+function placer(el, enTete) {
+  const tete = document.getElementById("rubrique-habitants"); if (!tete) return;
+  if (!PLACE) { PLACE = document.createComment("outils"); el.after(PLACE); }
+  if (enTete) tete.before(el); else PLACE.before(el);
+}
+
 export async function afficher(el, porte) {
   const code = lire();
   if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
@@ -52,7 +59,10 @@ export async function afficher(el, porte) {
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
   // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
   const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Relever un point de tri" }) : t);
-  el.innerHTML = `<p class="reserve">${CADENAS}Réservé aux élus et agents</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
+  // Référent seul (15/12, sixtine) : encadré « Espace référent » et placé en tête de l'écran (ses nouveaux outils d'abord).
+  const refSeul = quartier && !alertes && !signal;
+  placer(el, refSeul);
+  el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
     + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
@@ -61,7 +71,7 @@ export async function afficher(el, porte) {
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Mon quartier</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
-  el.querySelector("[data-sortir]").onclick = () => { ecrire(null); afficher(el, porte); };
+  el.querySelector("[data-sortir]").onclick = () => { ecrire(null); placer(el, false); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent

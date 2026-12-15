@@ -143,6 +143,12 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .sg-jauge-txt { margin: 0; text-align: center; font-weight: 600; }
 .sg-jauge { height: 14px; border-radius: 999px; background: #E5E7EB; overflow: hidden; }
 .sg-jauge span { display: block; height: 100%; width: 0; background: #2E7D4F; border-radius: 999px; transition: width .3s ease; }
+.sg-notif { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 14px; padding: 14px 16px; border: 0; border-radius: 16px; background: #DC2626; color: #fff; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 4px 14px rgba(220,38,38,.35); animation: sg-notif-pouls 2s ease-in-out infinite; }
+.sg-notif b { display: block; font-size: 17px; } .sg-notif small { display: block; font-size: 13px; opacity: .95; }
+.sg-notif-cloche { font-size: 30px; animation: sg-sonne 1.2s ease-in-out infinite; transform-origin: 50% 10%; }
+@keyframes sg-notif-pouls { 50% { box-shadow: 0 4px 22px rgba(220,38,38,.6); } }
+@keyframes sg-sonne { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-14deg); } }
+@media (prefers-reduced-motion: reduce) { .sg-notif, .sg-notif-cloche { animation: none; } }
 .pied { font-size: 12px; color: var(--muted); text-align: center; padding: 0 20px 24px; }
 /* Installer l'appli */
 .installer-b { display: flex; align-items: center; gap: 12px; margin: 14px 16px 0; padding: 12px 12px 12px 14px; background: var(--surface); border: 2px solid var(--brand); border-radius: 18px; }

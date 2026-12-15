@@ -460,6 +460,7 @@ const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(
  * À l'ouverture et au retour sur l'appli : état des signalements en cours (ceux qui ont bougé sont marqués « nouveau »)
  * et, si une demande de référent attend, sa réponse. Acceptée → le code est gardé et « Mes outils » s'ouvre tout seul. */
 const cleCode = () => "pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune");
+export const notifReferent = conf => { CONF = conf || CONF; return memoire().notif || ""; };
 export const nbNotifs = conf => { CONF = conf || CONF; const m = memoire(); return m.liste.filter(s => s.nouveau).length + (m.notif ? 1 : 0); };
 export async function verifier(conf) {
   CONF = conf || CONF;
