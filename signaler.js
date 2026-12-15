@@ -4,6 +4,7 @@
  * Sans réseau : le signalement attend sur l'appareil (IndexedDB) et part tout seul au retour du réseau.
  * Réglages par commune (console → Appli mairie → Signalements) : config.json → signalements { endpoint, categories }. */
 import { appelSignal } from "./serveur.js";
+import { dessin } from "./sg-dessins.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const CATEGORIES = [
@@ -223,7 +224,7 @@ function formulaire(b) {
       <label class="petit">Ou décrivez le lieu en une ligne<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…" value="${esc(b.lieu || "")}"></label>
     </div>
     <h3 class="sg-q">C'est quoi le problème ?</h3>
-    <div class="sg-cats invite">${cats.map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>
+    <div class="sg-cats invite">${cats.map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${dessin(c)}<span>${esc(c.nom)}</span></button>`).join("")}</div>
     <p class="petit al-aide" data-aide>Touchez le bon bouton : c'est envoyé.</p>
     <button type="button" class="lien-clair sg-lien" data-mot>+ Ajouter un mot (facultatif)</button>
     <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
@@ -392,13 +393,29 @@ function inviter(cat) { if (!referentsOuverts()) return false; const c = categor
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des points de tri"; };
 const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : une photo du point de tri de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
+  ${lienMeteo() ? `<button type="button" class="lien-clair sg-lien" data-meteo>👀 Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <button type="button" class="al-publier" data-referent>Devenir référent</button></div>`;
-function brancherInvitation(lieu) { const bt = ZONE.querySelector("[data-referent]"); if (bt) bt.onclick = () => formReferent(lieu || {}); }
+function brancherInvitation(lieu) { const bt = ZONE.querySelector("[data-referent]"); if (bt) bt.onclick = () => formReferent(lieu || {}); brancherMeteo(); }
+/* La météo des points de tri en fenêtre, pour montrer à quoi servent les photos du référent (demande de sixtine du 15/12). */
+const lienMeteo = () => { const u = CONF.habitants && CONF.habitants.meteo; return /^https:\/\//.test(u || "") ? u : ""; };
+function brancherMeteo() { ZONE.querySelectorAll("[data-meteo]").forEach(b => b.onclick = voirMeteo); }
+function voirMeteo() {
+  const u = lienMeteo(); if (!u) return;
+  const v = document.createElement("div"); v.className = "voile sg-meteo"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Météo des points de tri");
+  v.innerHTML = `<div class="feuille chat"><div class="chat-tete"><h2>${esc(nomMeteo().replace(/« | »/g, "").replace(/^./, x => x.toUpperCase()))}</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>`
+    + `<iframe src="${esc(u)}" title="Météo des points de tri" loading="lazy" referrerpolicy="no-referrer"></iframe>`
+    + `<p class="petit al-aide sg-meteo-pied">Chaque photo d'un référent met à jour cette météo. <button type="button" class="lien-clair sg-lien" data-retour-ref>Devenir référent</button></p></div>`;
+  const fermer = () => { v.remove(); document.removeEventListener("keydown", touche); };
+  const touche = e => { if (e.key === "Escape") fermer(); };
+  v.querySelector("[data-fermer]").onclick = fermer; v.onclick = e => { if (e.target === v) fermer(); };
+  v.querySelector("[data-retour-ref]").onclick = () => { fermer(); const b = ZONE.querySelector("[data-referent]"); if (b) b.click(); };
+  document.addEventListener("keydown", touche); document.body.appendChild(v);
+}
 function formReferent(lieu) {
   titre("Devenir référent");
   ZONE.innerHTML = `<form class="sg-ref-form" data-ref-form novalidate>
     <p>Un référent de quartier, c'est un habitant qui donne un coup de main à la mairie :</p>
-    <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs) ;</li>
+    <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs)${lienMeteo() ? ` <button type="button" class="lien-clair sg-lien" data-meteo>voir</button>` : ""} ;</li>
       <li>📍 il voit les signalements autour de chez lui et dit si c'est toujours là ou réglé ;</li>
       <li>⭐ ses signalements arrivent en priorité.</li></ul>
     <p class="petit al-aide">La mairie valide votre demande et vous envoie votre accès par e-mail. Vous pouvez arrêter quand vous voulez.</p>
@@ -408,6 +425,7 @@ function formReferent(lieu) {
     <p class="al-msg ko" data-rmsg hidden></p>
     <div class="sg-fin"><button type="button" class="second" data-retour>Plus tard</button><button type="submit" class="al-publier">Envoyer ma demande</button></div></form>`;
   const f = ZONE.querySelector("[data-ref-form]"), msg = f.querySelector("[data-rmsg]");
+  brancherMeteo();
   const dire = t => { msg.hidden = !t; msg.textContent = t || ""; };
   f.querySelector("[data-retour]").onclick = () => liste();
   f.onsubmit = async e => {
