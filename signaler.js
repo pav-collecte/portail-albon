@@ -413,7 +413,8 @@ const cleRef = () => "pav-referent-" + ((CONF.commune && CONF.commune.id) || "co
 const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune")) || ""; } catch { return ""; } };
 // Pas d'invitation si une demande est déjà partie de ce téléphone ou si la personne est déjà référent (repère posé par equipe.js).
 // Un élu ou un agent connecté la voit aussi (pour essayer, ou pour devenir référent de son propre quartier).
-const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })();
+// Mode test réglé dans la console : l'invitation revient toujours (on peut redemander pendant les essais).
+const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (CONF.signalements.referents_test === true || (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })());
 const POUBELLE = /tri|poubel|d[ée]chet|ordure|conteneur|verre|emballage|encombrant|d[ée]p[oô]t/i;
 function inviter(cat) { if (!referentsOuverts()) return false; const c = categories(CONF).find(x => x.id === cat) || {}; return POUBELLE.test((c.id || "") + " " + (c.nom || "")); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des points de tri"; };
