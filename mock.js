@@ -70,8 +70,31 @@ const SIG = [
 ];
 let NUM = 143;
 let REFS = [{ code: "ALB-K7P3QD", nom: "Jules", email: "jules@exemple.fr", date: new Date(Date.now() - 3 * 3600000).toISOString(), adresse: "Place de l'Église" }];
+/* Messagerie des référents (démonstration) : un fil avec « Léa » (DEMO-REF). */
+let MSGS = [
+  { id: "M00001", date: new Date(Date.now() - 26 * 3600000).toISOString(), de: "referent", auteur: "Léa", texte: "Bonjour, le conteneur jaune rue du Lavoir déborde tous les lundis. On peut ajouter un bac ?", pj: false },
+  { id: "M00002", date: new Date(Date.now() - 20 * 3600000).toISOString(), de: "mairie", auteur: "Paul", texte: "Merci Léa ! On en parle avec l'intercommunalité cette semaine.", pj: false },
+];
+let LU = { ref: MSGS.length, mairie: 1 };
 export async function repondreSignal(b) {
   await new Promise(ok => setTimeout(ok, 400));
+  if (["messages_liste", "message_envoyer", "message_pj", "messages_conversations", "messages_fil", "message_repondre"].includes(b.action)) {
+    const code = String(b.code || "").trim().toUpperCase(), ref = code === "DEMO-REF", p = PERSONNES[code];
+    if (!ref && !p) return { ok: false, message: "Code inconnu ou suspendu." };
+    const nouveau = de => { const m = { id: "M" + String(MSGS.length + 1).padStart(5, "0"), date: new Date().toISOString(), de, auteur: de === "referent" ? "Léa" : p.nom, texte: b.texte || "", pj: !!b.pj, pj_nom: b.pj_nom || "", pj_type: b.pj ? (b.vignette ? "image/jpeg" : "application/pdf") : "", vignette: b.vignette || "", _pj: b.pj };
+      MSGS.push(m); return { ok: true, message: m }; };
+    if (b.action === "message_pj") { const m = MSGS.find(x => x.id === b.id); return m && m._pj ? { ok: true, photo: m._pj } : { ok: false, message: "Pièce jointe introuvable." }; }
+    if (ref) {
+      if (b.action === "messages_liste") { const n = MSGS.slice(LU.ref).filter(m => m.de === "mairie").length; if (b.compte) return { ok: true, nonlus: n }; LU.ref = MSGS.length; return { ok: true, nom: "Léa", mairie: "Démo", messages: MSGS }; }
+      if (b.action === "message_envoyer") { const r = nouveau("referent"); LU.ref = MSGS.length; setTimeout(() => { MSGS.push({ id: "M" + String(MSGS.length + 1).padStart(5, "0"), date: new Date().toISOString(), de: "mairie", auteur: "Paul", texte: "Démonstration : bien reçu, merci !", pj: false }); }, 3000); return r; }
+      return { ok: false, message: "Action réservée à l'équipe." };
+    }
+    const nl = MSGS.slice(LU.mairie).filter(m => m.de === "referent").length;
+    if (b.action === "messages_conversations") { const d = MSGS[MSGS.length - 1]; return { ok: true, conversations: [{ ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", nonlus: nl, dernier: d ? { date: d.date, de: d.de, texte: d.texte || "📎 " + d.pj_nom } : null }, { ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", nonlus: 0, dernier: null }] }; }
+    if (b.ref === "DEMO-REF2") return b.action === "messages_fil" ? { ok: true, ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", messages: [] } : { ok: false, message: "Démonstration : fil vide." };
+    if (b.action === "messages_fil") { LU.mairie = MSGS.length; return { ok: true, ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", messages: MSGS }; }
+    if (b.action === "message_repondre") { const r = nouveau("mairie"); LU.mairie = MSGS.length; return r; }
+  }
   if (b.action === "referent_liste" || b.action === "referent_confirmer") {
     if (String(b.code || "").trim().toUpperCase() !== "DEMO-REF") return { ok: false, message: "Code inconnu ou suspendu." };
     if (b.action === "referent_liste") return { ok: true, nom: "Léa", rayon: 800, centre: { lat: 45.2449, lon: 4.8603 }, signalements: SIG.filter(s => ["recu", "encours", "transmis"].includes(s.etat)).map((s, i) => ({ id: s.id, date: s.date, nom: s.nom, adresse: s.adresse, etat: s.etat, compteur: s.compteur, distance: 120 + i * 140, confirme: !!s.confirme })) };
@@ -86,7 +109,7 @@ export async function repondreSignal(b) {
   if (equipe.includes(b.action)) {
     const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
     if (!p) return { ok: false, message: "Code inconnu." };
-    if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length, demandes: REFS.length }; }
+    if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length, demandes: REFS.length, messages: MSGS.slice(LU.mairie).filter(m => m.de === "referent").length }; }
     if (b.action === "signalements_liste") return { ok: true, signalements: SIG, referents: REFS };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (b.action === "signalement_photo") return { ok: true, photo: s.vignette };

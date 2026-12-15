@@ -10,6 +10,8 @@ const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 
 
 /* Tuile « Signalements » (droit « signalements ») : liste, carte et fiche des signalements des habitants. */
 const SIGNAL_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
+/* Tuile « Messagerie » (15/12) : référent ↔ mairie, un fil privé par référent (messagerie.js). */
+const MSG_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M17 9h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-1.7-1"/></svg>`;
 /* Lien des e-mails envoyés à l'équipe : ?signalement=<n°> ouvre la fiche (après le code s'il n'est pas encore donné). */
 let SIGNAL_DEMANDE = (() => { try { const q = new URLSearchParams(location.search), v = q.get("signalement"); return /^[0-9]{1,8}$/.test(v || "") ? v : q.get("referents") === "1" ? "referents" : ""; } catch { return ""; } })();
 
@@ -92,7 +94,9 @@ export async function afficher(el, porte) {
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
-      + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>` : "") + `</div>`
+      + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Messagerie des référents</span></button>` : "")
+      + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
+        + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Messagerie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
@@ -110,6 +114,15 @@ export async function afficher(el, porte) {
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
   const bq = el.querySelector("[data-quartier]");
   if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code, CONF));
+  // Messagerie (15/12) : pastille rouge = messages non lus ; relue au retour sur l'appli et à la fermeture du fil.
+  const bm = el.querySelector("[data-messagerie]"), bme = el.querySelector("[data-messagerie-equipe]");
+  if (bm) {
+    bm.onclick = () => import("./messagerie.js").then(m => m.ouvrirReferent(code, CONF));
+    const compter = () => { const b = document.querySelector("[data-messagerie]"); if (b && !document.hidden && lire()) import("./messagerie.js").then(async m => m.pastille(b, await m.compterReferent(lire()), "Messagerie")); };
+    compter();
+    if (!MSG_BRANCHE) { MSG_BRANCHE = true; document.addEventListener("visibilitychange", compter); addEventListener("pav-messages", compter); }
+  }
+  if (bme) bme.onclick = () => import("./messagerie.js").then(m => m.ouvrirEquipe(code));
   const bs = el.querySelector("[data-signalements]");
   if (bs) {
     bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
@@ -117,7 +130,7 @@ export async function afficher(el, porte) {
     if (!COMPTE_BRANCHE) {   // relu au retour sur l'appli et après chaque changement dans l'écran Signalements
       COMPTE_BRANCHE = true;
       const relire = () => { const b = document.querySelector("[data-signalements]"); if (b && !document.hidden && lire()) compteSignal(b, lire()); };
-      document.addEventListener("visibilitychange", relire); addEventListener("pav-signalements", relire);
+      document.addEventListener("visibilitychange", relire); addEventListener("pav-signalements", relire); addEventListener("pav-messages", relire);
     }
   }
   if (SIGNAL_DEMANDE && signal) { const id = SIGNAL_DEMANDE; SIGNAL_DEMANDE = ""; import("./signalements-equipe.js").then(m => m.ouvrir(code, id)); }
@@ -126,9 +139,11 @@ export async function afficher(el, porte) {
 
 /* Pastille de la tuile « Signalements » (demande de sixtine du 15/12) : nombre de nouveaux signalements (pas encore
  * pris en charge) ; rouge vif s'il y a un urgent. Le serveur ne renvoie que des nombres (action signalements_liste + compte). */
-let COMPTE_BRANCHE = false;
+let COMPTE_BRANCHE = false, MSG_BRANCHE = false;
 async function compteSignal(bouton, code) {
   let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
+  const bme = document.querySelector("[data-messagerie-equipe]");
+  if (bme) import("./messagerie.js").then(m => m.pastille(bme, r.messages || 0, "Messagerie des référents"));
   let p = bouton.querySelector(".sg-compte");
   const n = (r.nouveaux || 0) + (r.demandes || 0);   // nouveaux signalements + demandes de référent
   if (!n && !r.urgents) { if (p) p.remove(); bouton.setAttribute("aria-label", "Signalements"); return; }

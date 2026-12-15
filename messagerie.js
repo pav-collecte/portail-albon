@@ -1,0 +1,188 @@
+/* Messagerie des référents de quartier (15/12, demande de sixtine « comme un Teams ») : un fil PRIVÉ par référent
+ * avec la mairie (choix de sixtine : confidentialité). Bulles, photo ou PDF en pièce jointe, pastille des messages non lus.
+ *   Référent : tuile « Messagerie » de son Espace référent → son fil avec la mairie.
+ *   Équipe (droit Signalements) : tuile « Messagerie des référents » → une conversation par référent, on répond dans le fil.
+ * Pas d'e-mail : tout passe par l'appli (le fil est relu toutes les 20 s tant qu'il est ouvert, et à chaque ouverture). */
+import { appelSignal } from "./serveur.js";
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const lienTexte = t => esc(t).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+let FEN, FIL, FORM, JOINT, TITRE, RETOUR, CODE = "", MODE = "referent", REF = null, MSGS = [], PJ = null, MINUTERIE = 0, EN_COURS = false;
+
+const heure = s => { const d = new Date(s); if (isNaN(d)) return "";
+  const h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return new Date().toDateString() === d.toDateString() ? h : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " " + h; };
+
+function preparer(titre) {
+  FEN = document.getElementById("fen-messages"); FIL = FEN.querySelector("[data-fil]"); FORM = FEN.querySelector("[data-form]");
+  JOINT = FEN.querySelector("[data-joint]"); TITRE = FEN.querySelector("h2"); RETOUR = FEN.querySelector("[data-retour]");
+  TITRE.textContent = titre;
+  const avant = document.activeElement;
+  const touche = e => { if (e.key === "Escape") fermer(); };
+  const fermer = () => { FEN.hidden = true; clearInterval(MINUTERIE); document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche);
+    if (avant && avant.focus) avant.focus(); dispatchEvent(new Event("pav-messages")); };
+  FEN.querySelector("[data-fermer]").onclick = fermer;
+  FEN.onclick = e => { if (e.target === FEN) fermer(); };
+  document.addEventListener("keydown", touche);
+  FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
+  brancherSaisie();
+}
+
+/* ── Référent : son fil avec la mairie ── */
+export function ouvrirReferent(code, conf) {
+  CODE = code; MODE = "referent"; REF = null;
+  const c = conf && conf.commune && conf.commune.nom;
+  preparer("Messagerie avec la mairie");
+  RETOUR.hidden = true; FORM.hidden = false;
+  FIL.innerHTML = `<p class="bulle attente">Lecture des messages…</p>`;
+  lireFil(true, c);
+  MINUTERIE = setInterval(() => { if (!document.hidden) lireFil(false, c); }, 20000);
+}
+
+/* ── Équipe : conversations des référents ── */
+export function ouvrirEquipe(code) {
+  CODE = code; MODE = "equipe"; REF = null;
+  preparer("Messagerie des référents");
+  conversations();
+}
+
+async function conversations() {
+  clearInterval(MINUTERIE); REF = null; MSGS = [];
+  TITRE.textContent = "Messagerie des référents"; RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
+  FIL.innerHTML = `<p class="bulle attente">Lecture des conversations…</p>`;
+  let r; try { r = await appelSignal("messages_conversations", { code: CODE }); } catch (e) { FIL.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  const l = r.conversations || [];
+  FIL.innerHTML = l.length ? `<p class="petit al-aide">Un fil privé par référent : lui seul et l'équipe de la mairie le voient.</p>` + l.map(c => `<button type="button" class="msg-conv${c.nonlus ? " nonlu" : ""}" data-ref="${esc(c.ref)}">`
+      + `<span class="msg-avatar" aria-hidden="true">${esc((c.nom || "?").charAt(0).toUpperCase())}</span>`
+      + `<span class="msg-conv-txt"><b>${esc(c.nom)}</b>${c.adresse ? `<span class="petit">${esc(c.adresse)}</span>` : ""}`
+      + `<span class="msg-apercu">${c.dernier ? (c.dernier.de === "mairie" ? "Vous : " : "") + esc(c.dernier.texte) : "<i>Pas encore de message : écrivez-lui !</i>"}</span></span>`
+      + `<span class="msg-conv-droite">${c.dernier ? `<span class="petit">${esc(heure(c.dernier.date))}</span>` : ""}${c.nonlus ? `<span class="msg-nb">${c.nonlus}</span>` : ""}</span></button>`).join("")
+    : `<p class="petit al-aide">Aucun référent de quartier pour l'instant. Les habitants peuvent le devenir après un signalement ; vous acceptez leur demande dans l'écran Signalements.</p>`;
+  FIL.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => {
+    const c = l.find(x => x.ref === b.dataset.ref); REF = c;
+    TITRE.textContent = c.nom; RETOUR.hidden = false; FORM.hidden = false;
+    RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); };
+    FIL.innerHTML = `<p class="bulle attente">Lecture des messages…</p>`;
+    lireFil(true);
+    MINUTERIE = setInterval(() => { if (!document.hidden) lireFil(false); }, 20000);
+  });
+}
+
+async function lireFil(premier, commune) {
+  if (EN_COURS) return;
+  let r;
+  try { r = MODE === "referent" ? await appelSignal("messages_liste", { code: CODE }) : await appelSignal("messages_fil", { code: CODE, ref: REF.ref }); }
+  catch (e) { if (premier) FIL.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  const l = r.messages || [];
+  if (!premier && l.length === MSGS.length && (l[l.length - 1] || {}).id === (MSGS[MSGS.length - 1] || {}).id) return;
+  MSGS = l; dessiner(commune || r.mairie);
+}
+
+const estMoi = m => (MODE === "referent") === (m.de === "referent");
+function bulle(m) {
+  const qui = estMoi(m) ? "" : MODE === "referent" ? "Mairie" + (m.auteur && m.auteur !== "Administrateur" ? " · " + m.auteur : "") : m.auteur;
+  const pj = !m.pj ? "" : m.pj_type === "image/jpeg"
+    ? `<button type="button" class="msg-photo" data-pj="${esc(m.id)}" data-type="image/jpeg" data-nom="${esc(m.pj_nom)}" aria-label="Voir la photo"><img alt="" src="${esc(m.vignette || "")}"></button>`
+    : `<button type="button" class="msg-doc" data-pj="${esc(m.id)}" data-type="${esc(m.pj_type)}" data-nom="${esc(m.pj_nom)}">📄 ${esc(m.pj_nom || "document.pdf")}</button>`;
+  return `<div class="msg-ligne ${estMoi(m) ? "moi" : "eux"}">${qui ? `<span class="msg-qui">${esc(qui)}</span>` : ""}`
+    + `<div class="bulle ${estMoi(m) ? "moi" : "mairie"}">${pj}${m.texte ? `<span class="msg-texte">${lienTexte(m.texte)}</span>` : ""}</div>`
+    + `<span class="msg-heure">${esc(heure(m.date))}${m.attente ? " · " + esc(m.attente) : ""}</span></div>`;
+}
+function dessiner(commune) {
+  const intro = MODE === "referent"
+    ? `<p class="petit al-aide">Posez vos questions à la mairie${commune ? " de " + esc(commune) : ""} ou envoyez une photo. Ce fil est privé : seule l'équipe de la mairie le lit.</p>`
+    : `<p class="petit al-aide">Fil privé avec ${esc(REF.nom)}${REF.adresse ? " (" + esc(REF.adresse) + ")" : ""}.</p>`;
+  FIL.innerHTML = intro + (MSGS.length ? MSGS.map(bulle).join("") : `<p class="petit al-aide">${MODE === "referent" ? "Pas encore de message. Écrivez le premier !" : "Pas encore de message."}</p>`);
+  FIL.querySelectorAll("[data-pj]").forEach(b => b.onclick = () => ouvrirPj(b));
+  FIL.scrollTop = FIL.scrollHeight;
+}
+
+/* Pièce jointe : photo en grand dans la fenêtre, PDF ouvert par le téléphone. */
+async function ouvrirPj(b) {
+  const avant = b.innerHTML; b.disabled = true; if (b.classList.contains("msg-doc")) b.textContent = "Ouverture…";
+  try {
+    const r = await appelSignal("message_pj", { code: CODE, id: b.dataset.pj });
+    if (!r.photo) throw new Error("Pièce jointe introuvable.");
+    if (b.dataset.type === "image/jpeg") {
+      const z = document.createElement("button"); z.type = "button"; z.className = "msg-zoom"; z.setAttribute("aria-label", "Fermer la photo");
+      z.innerHTML = `<img alt="Photo jointe" src="${esc(r.photo)}">`; z.onclick = () => z.remove(); FEN.querySelector(".feuille").appendChild(z);
+    } else {
+      const bin = atob(r.photo.split(",")[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: b.dataset.type || "application/pdf" }));
+      const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.download = b.dataset.nom || "document.pdf"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  } catch (e) { alerteDouce(e.message); }
+  b.disabled = false; b.innerHTML = avant;
+}
+function alerteDouce(t) { const p = document.createElement("p"); p.className = "al-msg ko"; p.textContent = t; FIL.appendChild(p); FIL.scrollTop = FIL.scrollHeight; setTimeout(() => p.remove(), 5000); }
+
+/* ── Saisie : texte, pièce jointe (photo réduite dans le téléphone, ou PDF de 2,5 Mo au plus), envoi ── */
+async function reduire(fichier, cote, qualite) {
+  let im = null, url = "";
+  try { im = await createImageBitmap(fichier); }
+  catch { url = URL.createObjectURL(fichier); im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Photo illisible.")); i.src = url; }); }
+  try {
+    const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight, k = Math.min(1, cote / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    const d = c.toDataURL("image/jpeg", qualite); c.width = c.height = 0; return d;
+  } finally { if (im && im.close) im.close(); if (url) URL.revokeObjectURL(url); }
+}
+const lireFichier = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("Fichier illisible.")); r.readAsDataURL(f); });
+
+function montrerJoint() {
+  if (!PJ) { JOINT.hidden = true; JOINT.innerHTML = ""; return; }
+  JOINT.hidden = false;
+  JOINT.innerHTML = (PJ.vignette ? `<img alt="" src="${esc(PJ.vignette)}">` : `<span class="msg-doc-ico">📄</span>`) + `<span>${esc(PJ.nom)}</span><button type="button" data-oter aria-label="Retirer la pièce jointe">×</button>`;
+  JOINT.querySelector("[data-oter]").onclick = () => { PJ = null; montrerJoint(); };
+}
+
+function brancherSaisie() {
+  const champ = FORM.querySelector("textarea"), fichier = FORM.querySelector("[data-pj-choisir]"), envoyer = FORM.querySelector("[type=submit]");
+  PJ = null; montrerJoint(); champ.value = "";
+  champ.oninput = () => { champ.style.height = "auto"; champ.style.height = Math.min(120, champ.scrollHeight) + "px"; };
+  champ.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); FORM.requestSubmit(); } };
+  fichier.onchange = async () => {
+    const f = fichier.files[0]; fichier.value = ""; if (!f) return;
+    try {
+      if (f.type === "application/pdf") {
+        if (f.size > 2600000) throw new Error("PDF trop lourd (2,5 Mo au plus).");
+        PJ = { pj: await lireFichier(f), nom: f.name, vignette: "" };
+      } else if (/^image\//.test(f.type)) {
+        PJ = { pj: await reduire(f, 1600, 0.8), vignette: await reduire(f, 320, 0.6), nom: f.name.replace(/\.[^.]+$/, "") + ".jpg" };
+      } else throw new Error("Une photo ou un PDF seulement.");
+      montrerJoint();
+    } catch (e) { alerteDouce(e.message); }
+  };
+  FORM.onsubmit = async e => {
+    e.preventDefault();
+    const texte = champ.value.trim(); if (!texte && !PJ) return;
+    const joint = PJ, provisoire = { id: "…", date: new Date().toISOString(), de: MODE === "referent" ? "referent" : "mairie", texte, pj: !!joint,
+      pj_type: joint && joint.vignette ? "image/jpeg" : "application/pdf", pj_nom: joint && joint.nom, vignette: joint && joint.vignette, attente: "envoi…" };
+    MSGS = MSGS.concat(provisoire); dessiner(); envoyer.disabled = true; EN_COURS = true;
+    champ.value = ""; champ.style.height = ""; PJ = null; montrerJoint();
+    const corps = Object.assign({ code: CODE, texte }, MODE === "equipe" ? { ref: REF.ref } : {}, joint ? { pj: joint.pj, pj_nom: joint.nom, vignette: joint.vignette } : {});
+    const maj = p => { provisoire.attente = "envoi… " + Math.round(p * 100) + " %"; const h = FIL.querySelectorAll(".msg-heure"); if (h.length) h[h.length - 1].textContent = heure(provisoire.date) + " · " + provisoire.attente; };
+    try {
+      const r = await appelSignal(MODE === "referent" ? "message_envoyer" : "message_repondre", corps, joint ? maj : undefined);
+      MSGS = MSGS.filter(m => m !== provisoire).concat(r.message || []); dessiner();
+    } catch (er) {
+      MSGS = MSGS.filter(m => m !== provisoire); dessiner(); champ.value = texte; PJ = joint; montrerJoint(); alerteDouce(er.message);
+    }
+    envoyer.disabled = false; EN_COURS = false;
+  };
+}
+
+/* Pastille : nombre de messages non lus (référent : messages_liste + compte ; équipe : renvoyé avec la pastille Signalements). */
+export async function compterReferent(code) {
+  try { const r = await appelSignal("messages_liste", { code, compte: true }); return r.nonlus || 0; } catch { return 0; }
+}
+export function pastille(bouton, n, libelle) {
+  if (!bouton) return;
+  let p = bouton.querySelector(".sg-compte");
+  if (!n) { if (p) p.remove(); bouton.setAttribute("aria-label", libelle); return; }
+  if (!p) { p = document.createElement("span"); p.className = "sg-compte urgent"; bouton.querySelector(".pastille").appendChild(p); }
+  p.textContent = n > 99 ? "99+" : String(n);
+  bouton.setAttribute("aria-label", libelle + " : " + n + " message" + (n > 1 ? "s" : "") + " non lu" + (n > 1 ? "s" : ""));
+}
