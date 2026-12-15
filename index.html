@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#E8B000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -218,6 +218,11 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .tuile.signaler small { display: block; font-size: 13px; font-weight: 400; opacity: .92; }
 .mes-sig { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; grid-column: 1 / -1; justify-self: start; min-height: 36px; padding: 0 4px; cursor: pointer; }
 #fen-signal, #fen-signalements { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); }
+/* Clavier ouvert (15/12, Android : on ne pouvait plus descendre jusqu'à « Envoyer ») : les fenêtres suivent la partie visible
+ * de l'écran (--vv-haut / --vv-h posés par portail.js d'après visualViewport), et « Envoyer » reste collé en bas. */
+html.clavier .voile { top: var(--vv-haut, 0px); bottom: auto; height: var(--vv-h, 100%); padding-top: 8px; padding-bottom: 8px; }
+html.clavier #fen-signal .feuille, html.clavier #fen-signalements .feuille { height: 100%; }
+#fen-signal [data-envoyer] { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -8px 16px var(--bg); }
 #fen-signal .feuille, #fen-signalements .feuille { max-width: 30rem; height: min(780px, 94%); animation: apparait .18s ease-out; }
 .sg-tete { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 14px; padding: 10px; }
 .sg-vignette { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }

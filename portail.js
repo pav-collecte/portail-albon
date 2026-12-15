@@ -11,6 +11,17 @@ import * as chat from "./chat.js";
 import * as installation from "./install.js";
 import * as signaler from "./signaler.js";
 
+/* Clavier virtuel : la partie visible de l'écran (visualViewport) est donnée aux fenêtres, pour qu'on puisse toujours
+ * faire défiler jusqu'au bouton « Envoyer » (demande de sixtine du 15/12, Android). */
+if (window.visualViewport) {
+  const vv = window.visualViewport, r = document.documentElement;
+  const suivre = () => { const ouvert = vv.height < window.innerHeight * 0.85;
+    r.classList.toggle("clavier", ouvert); r.style.setProperty("--vv-h", vv.height + "px"); r.style.setProperty("--vv-haut", vv.offsetTop + "px");
+    if (ouvert) { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest(".voile")) setTimeout(() => a.scrollIntoView({ block: "center" }), 60); } };
+  vv.addEventListener("resize", suivre); vv.addEventListener("scroll", suivre);
+}
+
+
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = s => document.querySelector(s);
 const nomMairie = nom => nom ? "Mairie " + (/^[aeiouyhéèêâîô]/i.test(nom) ? "d'" : "de ") + nom : "Mairie";
