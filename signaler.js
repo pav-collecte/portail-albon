@@ -222,9 +222,9 @@ function formulaire(b) {
       <div data-carte-zone hidden><div class="sg-carte petite" data-carte></div><p class="petit al-aide" data-carte-aide>Touchez la carte à l'endroit du problème.</p><button type="button" class="al-publier" data-valider-lieu hidden>Valider ce lieu</button></div>
       <label class="petit">Ou décrivez le lieu en une ligne<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…" value="${esc(b.lieu || "")}"></label>
     </div>
-    <h3 class="sg-q">C'est quoi ?</h3>
-    <div class="sg-cats">${cats.map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>
-    <p class="petit al-aide" data-aide>Un appui sur la catégorie et c'est envoyé.</p>
+    <h3 class="sg-q">C'est quoi le problème ?</h3>
+    <div class="sg-cats invite">${cats.map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>
+    <p class="petit al-aide" data-aide>Touchez le bon bouton : c'est envoyé.</p>
     <button type="button" class="lien-clair sg-lien" data-mot>+ Ajouter un mot (facultatif)</button>
     <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
     <p class="al-msg ko" data-erreur hidden></p>

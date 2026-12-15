@@ -213,7 +213,13 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .sg-tete { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 14px; padding: 10px; }
 .sg-vignette { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
 .sg-ou { display: flex; flex-direction: column; gap: 2px; font-size: 15px; } .sg-ou .petit { color: var(--muted); }
-.sg-q { margin: 4px 0 0; font-size: 17px; }
+.sg-q { margin: 4px 0 0; font-size: 18px; }
+/* Invitation à toucher une catégorie (demande de sixtine du 15/12) : les boutons « respirent » doucement, l'un après l'autre,
+ * jusqu'au premier choix. */
+.sg-cats.invite:not(:has([aria-pressed="true"])) .sg-cat { animation: sg-invite 2.4s ease-in-out infinite; }
+.sg-cats.invite .sg-cat:nth-child(2n) { animation-delay: .3s; } .sg-cats.invite .sg-cat:nth-child(3n) { animation-delay: .6s; } .sg-cats.invite .sg-cat:nth-child(4n) { animation-delay: .9s; }
+@keyframes sg-invite { 0%, 100% { box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 0 0 0 rgba(232,176,0,0); } 50% { box-shadow: 0 1px 2px rgba(0,0,0,.1), 0 0 0 4px rgba(232,176,0,.75); transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .sg-cats.invite .sg-cat { animation: none !important; outline: 2px solid rgba(232,176,0,.75); } }
 .sg-lieu { display: flex; flex-direction: column; gap: 8px; background: #FFF6E5; border-radius: 14px; padding: 10px; }
 .sg-boutons-lieu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sg-boutons-lieu .second { margin: 0; min-height: 44px; }
 .sg-carte.petite { height: 240px; }

@@ -23,6 +23,9 @@ export const ICONES = {
   instagram: I('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>'),
   panneaupocket: I('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/><path d="M9 7.5h6M9 10.5h6M9 13.5h4"/>'),
   qr: I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/>'),
+  /* Poubelles / tri (15/12, pour renommer la tuile « Météo des points de tri » dans la console) : bac à roulettes, et flèches du recyclage. */
+  poubelle: I('<path d="M4 6.5h16"/><path d="M9.5 6.5V4.5h5v2"/><path d="M5.5 6.5l1.3 13h10.4l1.3-13"/><path d="M10 10.5v6M14 10.5v6"/><circle cx="8" cy="21.3" r="1.1"/><circle cx="16" cy="21.3" r="1.1"/>'),
+  tri: I('<path d="M7.5 10.5L10.3 5.6a2 2 0 0 1 3.4 0l1.4 2.4"/><path d="M13.3 8.3l1.8-.3.4-1.9"/><path d="M17.8 11.6l2.6 4.6a2 2 0 0 1-1.7 3H16"/><path d="M17.5 17.4l-1.5 1.8 1.5 1.6"/><path d="M10.5 19.2H5.3a2 2 0 0 1-1.7-3l1.4-2.4"/><path d="M3.4 14.6l1.6-.8 1.6 1.2"/>'),
   signaler: I('<path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="4"/>'),
   fleche: I('<path d="M9 6l6 6-6 6"/>'),
 };
@@ -52,7 +55,11 @@ export const OUTILS = [
 /* Modules de la commune (config.json → modules, réglés dans la console) : absent = tous ; sinon seuls ceux de la liste. */
 export const moduleActif = (conf, id) => !(conf && Array.isArray(conf.modules)) || conf.modules.includes(id);
 const MODULE = { signaler: "signalements" };
-export const habitantsVisibles = (conf, nbActus) => HABITANTS.filter(t => moduleActif(conf, MODULE[t.id] || t.id)).filter(t => t.id === "signaler" ? !!(conf && conf.signalements && (lienSur(conf.signalements.endpoint) || conf.signalements.demo === true))
+/* Nom et icône d'une tuile habitants réglables par commune (console → Appli mairie ; config.json → tuiles.<id> { titre, icone }),
+ * ex. « Météo des points de tri » → « Poubelles » (demande de sixtine du 15/12). */
+const renommer = conf => t => { const o = conf && conf.tuiles && conf.tuiles[t.id]; if (!o || typeof o !== "object") return t;
+  return Object.assign({}, t, typeof o.titre === "string" && o.titre.trim() ? { titre: o.titre.trim().slice(0, 40) } : {}, o.icone && ICONES[o.icone] ? { icone: o.icone } : {}); };
+export const habitantsVisibles = (conf, nbActus) => HABITANTS.map(renommer(conf)).filter(t => moduleActif(conf, MODULE[t.id] || t.id)).filter(t => t.id === "signaler" ? !!(conf && conf.signalements && (lienSur(conf.signalements.endpoint) || conf.signalements.demo === true))
   : t.id === "actualites" ? !!(conf && conf.nouvelles && conf.nouvelles.actif && nbActus)
   : lienSur(conf && conf.habitants && conf.habitants[t.id]) || (t.id === "question" && /^https:\/\//.test((conf && conf.chatbot && conf.chatbot.endpoint) || "")));
 
