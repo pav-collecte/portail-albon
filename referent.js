@@ -7,7 +7,10 @@ import { appelSignal } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ETATS = { recu: "Signalé", encours: "Pris en charge", transmis: "Transmis", regle: "Réglé" };
-let CODE = "", FEN = null, ZONE = null, CONF = {};
+let CODE = "", FEN = null, ZONE = null, CONF = {}, VOIR_MASQUES = false;
+const cleMasques = () => "pav-ref-masques-" + ((CONF.commune && CONF.commune.id) || "commune");
+const lireMasques = () => { try { return JSON.parse(localStorage.getItem(cleMasques()) || "[]"); } catch { return []; } };
+const garderMasques = l => { try { localStorage.setItem(cleMasques(), JSON.stringify(l.slice(-200))); } catch {} };
 
 const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000);
   return m < 60 ? "il y a " + Math.max(1, m) + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
@@ -31,17 +34,26 @@ async function charger(message) {
   let r;
   try { r = await appelSignal("referent_liste", { code: CODE }); }
   catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
-  const l = r.signalements || [];
+  // Incidents masqués sur ce téléphone (15/12, sixtine) : retirés de l'écran, rien ne change pour la mairie.
+  const masques = lireMasques(), tous = r.signalements || [], l = VOIR_MASQUES ? tous : tous.filter(s => !masques.includes(s.id));
+  const nbM = tous.filter(s => masques.includes(s.id)).length;
   ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "")
     + `<div class="mq-meteo" data-meteo-quartier hidden></div>`
     + `<p class="petit al-aide">Merci ${esc(r.nom || "")} ! ${r.rayon ? "Signalements à moins de " + esc(distance(r.rayon)) + " de chez vous." : "Signalements de la commune."} Un appui suffit pour aider la mairie.</p>`
     + (l.length ? l.map(s => {
       const ouvert = s.etat !== "regle";
-      return `<div class="sg-ligne sg-quartier" data-id="${esc(s.id)}"><div class="sg-txt"><b>${esc(s.nom)}</b>${s.compteur > 1 ? ` <span class="sg-prio">×${esc(s.compteur)}</span>` : ""}`
+      const m = masques.includes(s.id);
+      return `<div class="sg-ligne sg-quartier${m ? " masque" : ""}" data-id="${esc(s.id)}"><div class="sg-txt"><b>${esc(s.nom)}</b>${s.compteur > 1 ? ` <span class="sg-prio">×${esc(s.compteur)}</span>` : ""}`
         + `<span class="petit">${esc(s.adresse || "")}${s.distance != null ? " · " + esc(distance(s.distance)) : ""} · ${esc(quand(s.date))}</span>`
         + (ouvert ? `<div class="sg-quartier-btn"><button type="button" class="second" data-quoi="toujours"${s.confirme ? " disabled" : ""}>${s.confirme ? "✓ Confirmé" : "Toujours là"}</button><button type="button" class="second" data-quoi="regle">Réglé, vu sur place</button></div><span class="petit" data-qmsg></span>` : "")
-        + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span></div>`;
-    }).join("") : `<p class="petit al-aide">Rien de signalé autour de chez vous en ce moment. 👍</p>`);
+        + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span><button type="button" class="mq-masquer" data-cacher-incident aria-label="${m ? "Réafficher" : "Masquer"}" title="${m ? "Réafficher" : "Masquer de mon écran"}">${m ? "↺" : "×"}</button></div>`;
+    }).join("") : `<p class="petit al-aide">${nbM ? "Rien d'autre à voir : les incidents restants sont masqués." : "Rien de signalé autour de chez vous en ce moment. 👍"}</p>`)
+    + (nbM ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-voir-masques>${VOIR_MASQUES ? "Cacher les incidents masqués" : "Voir les incidents masqués (" + nbM + ")"}</button></p>` : "");
+  ZONE.querySelectorAll("[data-cacher-incident]").forEach(b => b.onclick = () => {
+    const id = b.closest("[data-id]").dataset.id, ms = lireMasques();
+    garderMasques(ms.includes(id) ? ms.filter(x => x !== id) : ms.concat(id)); charger();
+  });
+  const vm = ZONE.querySelector("[data-voir-masques]"); if (vm) vm.onclick = () => { VOIR_MASQUES = !VOIR_MASQUES; charger(); };
   meteoQuartier(ZONE.querySelector("[data-meteo-quartier]"), r.centre, r.rayon);
   ZONE.querySelectorAll("[data-quoi]").forEach(b => b.onclick = async () => {
     const d = b.closest("[data-id]"), msg = d.querySelector("[data-qmsg]");

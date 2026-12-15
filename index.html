@@ -153,6 +153,8 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 @keyframes sg-notif-pouls { 50% { box-shadow: 0 4px 22px rgba(220,38,38,.6); } }
 @keyframes sg-sonne { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-14deg); } }
 @media (prefers-reduced-motion: reduce) { .sg-notif, .sg-notif-cloche { animation: none; } }
+.mq-masquer { flex: none; align-self: flex-start; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%; background: #EEF0EE; color: #444; font-size: 18px; line-height: 1; cursor: pointer; }
+.sg-quartier.masque { opacity: .55; }
 .mq-meteo { background: var(--surface); border-radius: 14px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .mq-tete { display: flex; gap: 12px; align-items: center; } .mq-tete b { display: block; font-size: 17px; } .mq-tete .petit { display: block; }
 .mq-lettre { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #fff; font-weight: 800; }
