@@ -43,7 +43,7 @@ const CADENAS = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 /* Titre « Pour les habitants » : seulement quand le bloc de l'équipe est affiché (pour un habitant, il va de soi). */
 const rubrique = v => { const r = document.getElementById("rubrique-habitants"); if (r) r.hidden = !v; };
 
-let PLACE = null, RETROUVE = false;
+let PLACE = null, RETROUVE = false, ERREUR = "";
 async function retrouverReferent(code) {
   const c = (CONF.commune && CONF.commune.id) || "commune";
   try {
@@ -71,7 +71,11 @@ export async function afficher(el, porte) {
   let p;
   try { p = await appel("portail_entrer", { code }); }
   catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
-  if (!p || p.ok === false) { ecrire(null); el.hidden = true; porte.hidden = false; rubrique(false); return; }
+  if (!p || p.ok === false) {
+    // Code refusé : si un autre accès est gardé (ex. référent), on y revient au lieu de tout perdre.
+    const a = autre(); garderAutre(null); ecrire(a && a !== code ? a : null);
+    if (a && a !== code) { ERREUR = "Ce code n'est pas reconnu : vous êtes revenu à votre accès précédent."; return afficher(el, porte); }
+    el.hidden = true; porte.hidden = false; rubrique(false); return; }
   rubrique(true);
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
   // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
@@ -81,7 +85,9 @@ export async function afficher(el, porte) {
   placer(el, refSeul);
   el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
-    + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>` : "")
+    + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
+      : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
+    + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
     + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
@@ -92,6 +98,11 @@ export async function afficher(el, porte) {
   el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
   // Accès référent de ce téléphone perdu (déconnexion avant le 15/12 au soir) : redemandé au serveur, gardé comme « autre ».
   if (!autre() && !quartier && !RETROUVE) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
+  ERREUR = "";
+  // Référent qui a aussi un code élu / agent : saisi ici, l'accès référent est gardé pour « ↔ Passer à… ».
+  const ba2 = el.querySelector("[data-autre-code]"), fa = el.querySelector("[data-autre-form]");
+  if (ba2) ba2.onclick = () => { ba2.hidden = true; fa.hidden = false; fa.code.focus(); };
+  if (fa) fa.onsubmit = e => { e.preventDefault(); const c = fa.code.value.trim().toUpperCase(); if (c.length < 4) return; garderAutre(code); ecrire(c); afficher(el, porte); };
   const bb = el.querySelector("[data-basculer]");
   if (bb) bb.onclick = () => { const a = autre(); garderAutre(code); ecrire(a); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
