@@ -182,9 +182,23 @@ function reprise(b) {
   fenetre(); titre("Signaler un problème");
   ZONE.innerHTML = `<div class="sg-merci"><img class="sg-vignette grande" alt="Votre photo" src="${esc(b.vignette)}">
     <h3>Photo pas encore envoyée</h3><p>Prise le ${esc(new Date(b.date).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}. Elle est gardée sur ce téléphone.</p>
-    <div class="sg-fin"><button type="button" class="second" data-nouvelle>Nouvelle photo</button><button type="button" class="al-publier" data-reprendre>Terminer l'envoi</button></div></div>`;
+    <div class="sg-fin"><button type="button" class="second" data-nouvelle>Nouvelle photo</button><button type="button" class="al-publier" data-reprendre>Terminer l'envoi</button></div>
+    <button type="button" class="lien-clair sg-lien sg-annuler" data-suppr>Supprimer cette photo</button></div>`;
+  brancherSuppr();
   ZONE.querySelector("[data-reprendre]").onclick = () => { POS = b.pos || null; if (!POS) suivrePosition(); else GPS = { etat: POS.manuel ? "carte" : "ok" }; formulaire(b); };
   ZONE.querySelector("[data-nouvelle]").onclick = async () => { await oublierBrouillon(); FEN.querySelector("[data-fermer]").click(); ouvrirAppareil(); };
+}
+
+/* Supprimer la photo pas encore envoyée (demande de sixtine) : en deux appuis, effacée du téléphone. */
+function brancherSuppr() {
+  const bt = ZONE.querySelector("[data-suppr]"); if (!bt) return;
+  bt.onclick = async () => {
+    if (bt.dataset.sur !== "1") { bt.dataset.sur = "1"; bt.textContent = "Confirmer : supprimer la photo"; bt.classList.add("rouge"); return; }
+    await oublierBrouillon(); finGps(); clearTimeout(minuterie); maj = () => {};
+    ZONE.innerHTML = `<div class="sg-merci"><h3>Photo supprimée</h3><p>Elle est effacée de ce téléphone, rien n'a été envoyé.</p><button type="button" class="al-publier" data-ok>Terminé</button></div>`;
+    ZONE.querySelector("[data-ok]").onclick = () => FEN.querySelector("[data-fermer]").click();
+    if (SUIVI) SUIVI();
+  };
 }
 
 async function choisir(fichier) {
@@ -215,6 +229,7 @@ function formulaire(b) {
     <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
     <p class="al-msg ko" data-erreur hidden></p>
     <button type="button" class="al-publier" data-envoyer hidden>Envoyer</button>
+    <button type="button" class="lien-clair sg-lien sg-annuler" data-suppr>Supprimer cette photo (ne pas l'envoyer)</button>
     <p class="petit al-aide sg-rgpd">La photo reste sur ce téléphone tant qu'elle n'est pas partie. Aucun nom n'est demandé. La photo et le lieu servent seulement à la mairie pour intervenir, puis sont effacés. Évitez de photographier des personnes.</p>`;
   const q = s => ZONE.querySelector(s), ou = q("[data-ou]"), err = q("[data-erreur]"), zl = q("[data-zone-lieu]"), champLieu = q("[data-lieu]");
   const dire = t => { err.hidden = !t; err.textContent = t || ""; if (t) err.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
@@ -234,6 +249,7 @@ function formulaire(b) {
     } else ou.innerHTML = `<b>Recherche de la position…</b><span class="petit">Restez sur place un instant. Vous pouvez déjà choisir la catégorie.</span>`;
   };
   maj();
+  brancherSuppr();
   q("[data-reessayer]").onclick = () => { dire(""); POS = null; adr = null; demande = false; suivrePosition(); maj(); };
   let carteL = null, repere = null;
   const ouvrirCarte = async () => {
@@ -309,7 +325,7 @@ async function envoyer(s) {
     try { await file("mettre", { cle: local.cle, corps }); m.liste.unshift(local); m.liste = m.liste.slice(0, 30); garder(m); await oublierBrouillon(); }
     catch { ZONE.innerHTML = `<p class="al-msg ko">Pas de réseau. Votre photo reste gardée : touchez la tuile plus tard pour terminer l'envoi.</p>${boutonsFin()}`; brancherFin(); return; }
     sonAttente();
-    ZONE.innerHTML = `<div class="sg-merci"><h3>Pas de réseau</h3><p>Votre signalement est gardé sur ce téléphone. Il partira tout seul dès que le réseau revient (à la prochaine ouverture de l'appli au plus tard).</p>${boutonsFin(local.cle)}</div>`;
+    ZONE.innerHTML = `<div class="sg-merci"><h3>Pas de réseau</h3><p>Votre signalement est gardé sur ce téléphone. Il partira tout seul dès que le réseau revient (à la prochaine ouverture de l'appli au plus tard).</p>${boutonsFin(local.cle, "Supprimer (ne pas l'envoyer)")}</div>`;
     brancherFin(); return;
   }
   await oublierBrouillon(); finGps(); sonOk();
@@ -331,8 +347,8 @@ async function envoyer(s) {
   };
   brancherFin();
 }
-const boutonsFin = cle => `<div class="sg-fin"><button type="button" class="second" data-mes>Mes signalements</button><button type="button" class="al-publier" data-ok>Terminé</button></div>`
-  + (cle ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(cle)}">Annuler cet envoi</button><p class="petit" data-amsg></p>` : "");
+const boutonsFin = (cle, lib) => `<div class="sg-fin"><button type="button" class="second" data-mes>Mes signalements</button><button type="button" class="al-publier" data-ok>Terminé</button></div>`
+  + (cle ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(cle)}">${esc(lib || "Annuler cet envoi")}</button><p class="petit" data-amsg></p>` : "");
 function brancherFin() {
   ZONE.querySelector("[data-ok]").onclick = () => FEN.querySelector("[data-fermer]").click();
   ZONE.querySelector("[data-mes]").onclick = () => liste();
@@ -348,12 +364,12 @@ function brancherFin() {
 async function annulerEnvoi(cleLocale) {
   const m = memoire(), s = m.liste.find(x => x.cle === cleLocale);
   if (!s) throw new Error("Signalement introuvable sur ce téléphone.");
-  if (s.etat === "attente" || !s.id) { await file("effacer", cleLocale).catch(() => {}); Object.assign(s, { etat: "annule", message: "" }); garder(m); return "Il ne partira pas."; }
+  if (s.etat === "attente" || !s.id) { await file("effacer", cleLocale).catch(() => {}); m.liste = m.liste.filter(x => x !== s); garder(m); return "Photo supprimée de ce téléphone : elle ne partira pas."; }
   const r = await appelSignal("signalement_annuler", { appareil: m.appareil, id: s.id });
   Object.assign(s, { etat: r.etat === "retire" ? "retire" : "annule" }); garder(m); return r.message || "C'est annulé.";
 }
 function confirmerAnnulation(bouton, zoneMsg, fini) {
-  if (bouton.dataset.sur !== "1") { bouton.dataset.sur = "1"; bouton.textContent = "Confirmer l'annulation"; bouton.classList.add("rouge"); return; }
+  if (bouton.dataset.sur !== "1") { bouton.dataset.sur = "1"; bouton.textContent = /Supprimer/.test(bouton.textContent) ? "Confirmer : supprimer" : "Confirmer l'annulation"; bouton.classList.add("rouge"); return; }
   bouton.disabled = true; if (zoneMsg) zoneMsg.textContent = "…";
   annulerEnvoi(bouton.dataset.annuler).then(t => { bouton.dataset.fait = t; if (SUIVI) SUIVI(); fini(t); })
     .catch(e => { bouton.disabled = false; if (zoneMsg) zoneMsg.textContent = e.message; });
@@ -369,7 +385,7 @@ async function liste() {
       + (l.length ? l.map(s => `<div class="sg-ligne"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : ""}</div>`
         + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b><span class="petit">${esc(s.adresse || "")}${s.adresse ? " · " : ""}${esc(new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}${s.id ? " · n° " + esc(s.id) : ""}</span>`
         + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
-        + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">Annuler</button><span class="petit" data-amsg></span>` : "") + `</div>`
+        + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">${s.etat === "attente" ? "Supprimer (pas encore parti)" : "Annuler"}</button><span class="petit" data-amsg></span>` : "") + `</div>`
         + `<span class="sg-etat et-${esc(s.etat)}">${esc(s.etat === "transmis" && s.transmis ? "Transmis : " + s.transmis : ETATS[s.etat] || "")}</span></div>`).join("")
         : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`);
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
