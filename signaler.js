@@ -496,6 +496,8 @@ export function ouvrirMes(conf, onChange) { CONF = conf || CONF; SUIVI = onChang
 async function liste() {
   titre("Mes signalements");
   // Ce qui est nouveau est montré une fois, puis la pastille disparaît.
+  // « Vous êtes référent ! » : on va droit aux nouveaux outils, pas à la liste (16/12).
+  if (memoire().notif === "referent") { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); dispatchEvent(new CustomEvent("pav-aller-referent")); return; }
   const m0 = memoire(), vus = new Set(m0.liste.filter(s => s.nouveau).map(s => s.cle || s.id)), notif = m0.notif, notifCode = m0.notifCode;
   if (vus.size || notif) { m0.liste.forEach(s => delete s.nouveau); delete m0.notif; delete m0.notifCode; garder(m0); if (SUIVI) SUIVI(); }
   const bandeau = notif === "referent" ? `<div class="sg-bravo"><b>🎉 La mairie a accepté : vous êtes référent !</b> ${notifCode ? `<button type="button" class="al-publier" data-ouvrir-ref>Ouvrir mes outils de référent</button>` : "Vos outils sont dans l'appli, sous « Mes outils »."}</div>`
