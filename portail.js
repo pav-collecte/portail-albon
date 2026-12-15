@@ -52,7 +52,10 @@ async function demarrer() {
   if (logo && /^(https:\/\/|\.\/|[\w-]+\.(png|jpe?g|svg|webp)$)/i.test(logo)) { const im = $("#logo"); im.src = logo; im.alt = "Logo " + nomMairie(nom); im.hidden = false; }
   $("#demo").hidden = !demo;
   installation.brancher($("#bandeau-installer"), $("#pied-installer"));
-  fetch("version.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => { const n = v && /^[\w.-]{1,40}$/.test(v.version || "") ? v.version.replace(/^pilote-/, "") : ""; if (n) $(".pied").firstChild.textContent += " · version " + n; }).catch(() => {});
+  // Version du code chargé (écrite à la diffusion) dans le pied de page ; si le serveur en a une plus récente,
+  // bandeau « Nouvelle version » : un appui vide la copie gardée sur l'appareil et recharge (15/12, sixtine).
+  if (/^[\w.-]{1,40}$/.test(VERSION) && VERSION !== "__" + "VERSION__") $(".pied").firstChild.textContent += " · version " + VERSION.replace(/^pilote-/, "");
+  surveillerVersion();
 
   // Alertes de la commune (alertes.json, lu sur la rubrique « Alerte » du site par n8n) : bandeau en tête, relu au retour dans l'appli.
   alertes.suivre($("#alertes"), conf, demo);
@@ -107,6 +110,25 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
+const VERSION = "pilote-602d830";
+function surveillerVersion() {
+  if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
+  const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
+    if (!v || !/^[\w.-]{1,40}$/.test(v.version || "") || v.version === VERSION || document.getElementById("maj")) return;
+    const b = document.createElement("button"); b.type = "button"; b.id = "maj"; b.className = "bandeau-maj";
+    b.innerHTML = "<b>Nouvelle version de l'appli</b><span>Toucher ici pour mettre à jour</span>";
+    b.onclick = async () => {
+      b.disabled = true; b.querySelector("span").textContent = "Mise à jour…";
+      try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update(); } catch {}
+      try { await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch {}
+      location.reload();
+    };
+    document.body.prepend(b);
+  }).catch(() => {});
+  setTimeout(voir, 2500);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") voir(); });
+}
+
 function brancherSignaler(conf, ouvrir) {
   const t = document.querySelector('#tuiles a[data-id="signaler"]');
   if (!t) return;
