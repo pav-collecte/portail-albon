@@ -25,16 +25,29 @@ export async function appel(action, donnees = {}) {
 
 /* Signalements (habitants et équipe) : webhook à part (config.json → signalements.endpoint, workflow « PAV — signalements »).
  * Erreur « definitif » = le serveur a répondu non (pas la peine de réessayer) ; sinon = pas de réseau (le signalement attend). */
-export async function appelSignal(action, donnees = {}) {
+// progres (facultatif) : appelé avec la part envoyée (0 à 1) pendant l'envoi de la photo (jauge, 15/12).
+export async function appelSignal(action, donnees = {}, progres) {
   const corps = Object.assign({ action, commune: CONF.commune && CONF.commune.id }, donnees);
-  if (DEMO) return (await import("./mock.js")).repondreSignal(corps);
+  if (DEMO) { if (progres) for (let i = 1; i <= 10; i++) { await new Promise(ok => setTimeout(ok, 120)); progres(i / 10); } return (await import("./mock.js")).repondreSignal(corps); }
   const url = CONF.signalements && CONF.signalements.endpoint;
   if (!url) { const e = new Error("Signalements non ouverts dans cette commune."); e.definitif = true; throw e; }
   let r;
-  try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
+  try { r = progres ? await envoiSuivi(url, JSON.stringify(corps), progres) : await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
   catch { throw new Error("Pas de réseau."); }
   const j = await r.json().catch(() => null);
   if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
   if (!r.ok || j.ok === false) { const e = new Error(j.message || "Demande refusée."); e.definitif = r.status < 500; throw e; }
   return j;
+}
+
+/* Envoi avec suivi de progression (fetch ne le donne pas) : réponse au même format que fetch (ok, status, json()). */
+function envoiSuivi(url, corps, progres) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url); x.setRequestHeader("Content-Type", "application/json");
+    x.upload.onprogress = e => { if (e.lengthComputable) progres(e.loaded / e.total); };
+    x.onload = () => ok({ ok: x.status >= 200 && x.status < 300, status: x.status, json: async () => JSON.parse(x.responseText) });
+    x.onerror = x.ontimeout = () => ko(new Error("réseau"));
+    x.timeout = 120000; x.send(corps);
+  });
 }

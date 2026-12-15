@@ -328,10 +328,16 @@ async function envoyer(s) {
     lat: POS && POS.lat, lon: POS && POS.lon, precision: POS && POS.precision };
   if (codeGarde()) corps.code = codeGarde();   // référent de quartier : son envoi est marqué et passe en priorité (le serveur vérifie)
   maj = () => {};
-  ZONE.innerHTML = `<p class="petit al-aide">Envoi…</p>`;
+  // Jauge systématique (15/12, sixtine) : photo envoyée 0 → 90 %, puis la mairie enregistre (90 → 99 %), 100 % à la réponse.
+  ZONE.innerHTML = `<div class="sg-jauge-boite"><p class="sg-jauge-txt" data-jtxt>Envoi de la photo… 0 %</p><div class="sg-jauge"><span data-jauge></span></div></div>`;
+  const barre = ZONE.querySelector("[data-jauge]"), jtxt = ZONE.querySelector("[data-jtxt]");
+  let pc = 0, lent = null;
+  const poser = (v, t) => { pc = Math.max(pc, Math.min(100, Math.round(v))); barre.style.width = pc + "%"; jtxt.textContent = (t || (pc < 90 ? "Envoi de la photo…" : "La mairie enregistre…")) + " " + pc + " %"; };
+  const progres = f => { poser(f * 90); if (f >= 1 && !lent) lent = setInterval(() => poser(pc + (99 - pc) * 0.15), 400); };
   let r;
-  try { r = await appelSignal("signalement_envoyer", corps); }
+  try { r = await appelSignal("signalement_envoyer", corps, progres); clearInterval(lent); poser(100, "Envoyé"); await new Promise(ok => setTimeout(ok, 350)); }
   catch (e) {
+    clearInterval(lent);
     if (e.definitif) {
       // Refus du serveur (lieu hors commune, limite du jour…) : la photo reste gardée, on peut corriger.
       sonRefus();
