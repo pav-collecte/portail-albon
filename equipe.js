@@ -3,7 +3,7 @@
  * (Agenda) si la commune a l'Agenda et que la personne y a droit.
  * Le code est gardé sur l'appareil (cloisonné par commune) jusqu'à « Se déconnecter ». */
 import { ICONES, outilsVisibles } from "./tuiles.js";
-import { appel } from "./serveur.js";
+import { appel, appelSignal } from "./serveur.js";
 
 /* Tuile « Alertes » (droit « alertes » renvoyé par le serveur) : ouvre l'écran de l'équipe dans le portail. */
 const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>`;
@@ -62,9 +62,30 @@ export async function afficher(el, porte) {
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   const bs = el.querySelector("[data-signalements]");
-  if (bs) bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
+  if (bs) {
+    bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
+    compteSignal(bs, code);
+    if (!COMPTE_BRANCHE) {   // relu au retour sur l'appli et après chaque changement dans l'écran Signalements
+      COMPTE_BRANCHE = true;
+      const relire = () => { const b = document.querySelector("[data-signalements]"); if (b && !document.hidden && lire()) compteSignal(b, lire()); };
+      document.addEventListener("visibilitychange", relire); addEventListener("pav-signalements", relire);
+    }
+  }
   if (SIGNAL_DEMANDE && signal) { const id = SIGNAL_DEMANDE; SIGNAL_DEMANDE = ""; import("./signalements-equipe.js").then(m => m.ouvrir(code, id)); }
   if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p);
+}
+
+/* Pastille de la tuile « Signalements » (demande de sixtine du 15/12) : nombre de nouveaux signalements (pas encore
+ * pris en charge) ; rouge vif s'il y a un urgent. Le serveur ne renvoie que des nombres (action signalements_liste + compte). */
+let COMPTE_BRANCHE = false;
+async function compteSignal(bouton, code) {
+  let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
+  let p = bouton.querySelector(".sg-compte");
+  const n = r.nouveaux || 0;
+  if (!n && !r.urgents) { if (p) p.remove(); bouton.setAttribute("aria-label", "Signalements"); return; }
+  if (!p) { p = document.createElement("span"); p.className = "sg-compte"; bouton.querySelector(".pastille").appendChild(p); }
+  p.textContent = n > 99 ? "99+" : String(n || r.urgents); p.classList.toggle("urgent", !!r.urgents);
+  bouton.setAttribute("aria-label", "Signalements : " + n + " nouveau" + (n > 1 ? "x" : "") + (r.urgents ? ", dont urgent" : ""));
 }
 
 /* Dates « naïves » du serveur (AAAA-MM-JJ ou AAAA-MM-JJTHH:MM, heure de la mairie) : lues sans conversion de fuseau. */

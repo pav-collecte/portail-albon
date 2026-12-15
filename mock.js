@@ -74,6 +74,7 @@ export async function repondreSignal(b) {
   if (equipe.includes(b.action)) {
     const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
     if (!p) return { ok: false, message: "Code inconnu." };
+    if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length }; }
     if (b.action === "signalements_liste") return { ok: true, signalements: SIG };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (b.action === "signalement_photo") return { ok: true, photo: s.vignette };

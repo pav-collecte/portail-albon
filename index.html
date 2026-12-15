@@ -199,6 +199,12 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .al-apercu { display: flex; flex-direction: column; gap: 6px; }
 /* Signaler un problème (signaler.js) et écran Signalements de l'équipe (signalements-equipe.js) */
 .tuile.signaler { grid-column: 1 / -1; min-height: 84px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; background: #C2410C; color: #fff; }
+.pastille { position: relative; }
+.sg-effacer { text-align: center; margin: 14px 0 4px; }
+.sg-compte { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #E8B000; color: #1F3A2E; font: 800 13px/22px var(--font); text-align: center; box-shadow: 0 0 0 2px #fff; }
+.sg-compte.urgent { background: #D42020; color: #fff; animation: sg-clign 1.2s ease-in-out infinite; }
+@keyframes sg-clign { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .sg-compte.urgent { animation: none; } }
 .tuile.signaler .pastille { background: rgba(255,255,255,.18); color: #fff; } .tuile.signaler .tuile-txt { font-size: 17px; }
 .tuile.signaler small { display: block; font-size: 13px; font-weight: 400; opacity: .92; }
 .mes-sig { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; grid-column: 1 / -1; justify-self: start; min-height: 36px; padding: 0 4px; cursor: pointer; }

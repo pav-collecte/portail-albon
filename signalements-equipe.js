@@ -29,7 +29,7 @@ export function ouvrir(code, id) {
   CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
   const avant = document.activeElement;
   const touche = e => { if (e.key === "Escape") fermer(); };
-  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); };
+  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); dispatchEvent(new Event("pav-signalements")); };
   FEN.querySelector("[data-fermer]").onclick = fermer;
   FEN.onclick = e => { if (e.target === FEN) fermer(); };
   document.addEventListener("keydown", touche);

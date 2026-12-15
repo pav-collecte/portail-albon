@@ -376,6 +376,8 @@ function confirmerAnnulation(bouton, zoneMsg, fini) {
 }
 
 /* ── Mes signalements : gardés sur ce téléphone, état relu sur le serveur ── */
+// Terminés = plus rien à attendre de la mairie : effaçables de l'historique du téléphone (demande de sixtine du 15/12).
+const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(s.etat);
 export function ouvrirMes(conf, onChange) { CONF = conf || CONF; SUIVI = onChange || SUIVI; fenetre(); liste(); }
 async function liste() {
   titre("Mes signalements");
@@ -387,8 +389,14 @@ async function liste() {
         + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
         + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">${s.etat === "attente" ? "Supprimer (pas encore parti)" : "Annuler"}</button><span class="petit" data-amsg></span>` : "") + `</div>`
         + `<span class="sg-etat et-${esc(s.etat)}">${esc(s.etat === "transmis" && s.transmis ? "Transmis : " + s.transmis : ETATS[s.etat] || "")}</span></div>`).join("")
-        : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`);
+        : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`)
+      + (l.some(finis) ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien sg-annuler" data-effacer>Effacer l'historique (${l.filter(finis).length} terminé${l.filter(finis).length > 1 ? "s" : ""})</button></p>` : "");
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
+    const ef = ZONE.querySelector("[data-effacer]");
+    if (ef) ef.onclick = () => {   // 2 appuis ; seuls les signalements terminés partent, ceux en cours restent suivis
+      if (!ef.dataset.sur) { ef.dataset.sur = "1"; ef.classList.add("rouge"); ef.textContent = "Toucher encore pour effacer de ce téléphone"; setTimeout(() => { if (ef.isConnected && ef.dataset.sur) { delete ef.dataset.sur; dessiner(""); } }, 4000); return; }
+      const m = memoire(); m.liste = m.liste.filter(x => !finis(x)); garder(m); dessiner("Historique effacé de ce téléphone (les signalements en cours restent)."); if (SUIVI) SUIVI();
+    };
   };
   dessiner("Mise à jour…");
   await vider(CONF);
