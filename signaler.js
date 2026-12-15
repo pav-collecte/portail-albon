@@ -43,6 +43,7 @@ export async function vider(conf) {
   CONF = conf || CONF; if (!actif(CONF) || !("indexedDB" in window)) return;
   let l = []; try { l = await file("lire"); } catch { return; }
   for (const x of l) {
+    if (x.cle === "brouillon") continue;
     try { const r = await appelSignal("signalement_envoyer", x.corps); noter(x.cle, r); await file("effacer", x.cle); }
     catch (e) { if (e.definitif) { await file("effacer", x.cle).catch(() => {}); noter(x.cle, { ok: false, message: e.message }); } else break; }
   }
@@ -53,42 +54,84 @@ function noter(cleLocale, r) {
   garder(m);
 }
 
-/* ── Photo : réduite dans le navigateur (photo 1600 px pour la mairie, vignette 320 px pour les listes) ── */
+/* ── Photo : réduite dans le navigateur (photo 1600 px pour la mairie, vignette 320 px pour les listes).
+ * Comme Collecte : createImageBitmap puis close() et canvas remis à zéro, sinon une photo de 12 Mpx (48 Mo décodée)
+ * peut faire tuer l'onglet par Android, et la photo est perdue. ── */
 async function reduire(fichier, cote, qualite) {
-  const url = URL.createObjectURL(fichier);
+  let im = null, url = "";
+  try { im = await createImageBitmap(fichier); }
+  catch {
+    url = URL.createObjectURL(fichier);
+    im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Photo illisible : reprenez-la.")); i.src = url; });
+  }
   try {
-    const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Photo illisible.")); i.src = url; });
-    const k = Math.min(1, cote / Math.max(im.naturalWidth, im.naturalHeight));
-    const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight, k = Math.min(1, cote / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", qualite);
-  } finally { URL.revokeObjectURL(url); }
+    const d = c.toDataURL("image/jpeg", qualite); c.width = c.height = 0; return d;
+  } finally { if (im && im.close) im.close(); if (url) URL.revokeObjectURL(url); }
 }
 
-/* ── Position : demandée dès l'appui sur la tuile, la meilleure des 20 premières secondes ── */
+/* ── Brouillon : la photo est gardée sur le téléphone dès qu'elle est prise (IndexedDB, clé « brouillon »),
+ * jusqu'à l'envoi ou la mise en file d'attente. Fermer la fenêtre, quitter l'appli ou perdre le GPS ne la perd plus :
+ * au prochain appui sur la tuile, « Reprendre ». ── */
+let BR = null, BRC = null;   // BRC : copie connue au démarrage, pour décider sans attendre au moment de l'appui (l'appareil photo exige le geste)
+const garderBrouillon = () => { if (BR) { BRC = Object.assign({ cle: "brouillon" }, BR); file("mettre", BRC).catch(() => {}); } };
+const oublierBrouillon = () => { BR = null; BRC = null; return file("effacer", "brouillon").catch(() => {}); };
+export const brouillon = () => !!(BRC && BRC.photo);
+export async function preparer(conf) { CONF = conf || CONF; if ("indexedDB" in window) BRC = await lireBrouillon(); return brouillon(); }
+async function lireBrouillon() { try { return ((await file("lire")) || []).find(x => x.cle === "brouillon") || null; } catch { return null; } }
+
+/* ── Position : jamais bloquante. Recherchée dès l'appui sur la tuile, la meilleure sur 60 s.
+ * Sans réponse au bout de 8 s (ou refus) : « introuvable », avec Réessayer, Placer sur la carte ou Décrire le lieu.
+ * Une position qui arrive plus tard est prise quand même (sauf si l'habitant a placé le point à la main). ── */
+const ATTENTE_GPS = 8000;
+let GPS = { etat: "cherche" }, finGps = () => {}, minuterie = 0;
 function suivrePosition() {
-  POS = null;
-  if (!navigator.geolocation) return () => {};
-  const id = navigator.geolocation.watchPosition(p => { if (!POS || p.coords.accuracy < POS.precision) POS = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), precision: Math.round(p.coords.accuracy) }; maj(); },
-    () => { POS = POS || { refus: true }; maj(); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
-  const fin = () => navigator.geolocation.clearWatch(id); setTimeout(fin, 20000); return fin;
+  finGps(); clearTimeout(minuterie);
+  GPS = { etat: "cherche" };
+  if (!navigator.geolocation) { GPS = { etat: "introuvable", raison: "Ce téléphone ne donne pas sa position." }; return; }
+  const id = navigator.geolocation.watchPosition(p => {
+    const n = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), precision: Math.round(p.coords.accuracy) };
+    if (POS && POS.manuel) return;
+    if (!POS || n.precision < POS.precision) { POS = n; GPS = { etat: n.precision > 150 ? "approx" : "ok" }; if (BR) { BR.pos = POS; garderBrouillon(); } maj(); }
+  }, e => {
+    if (POS) return;                                   // erreur passagère après une position : on garde celle-ci (comme Collecte)
+    GPS = { etat: "introuvable", raison: e && e.code === 1 ? "La position est refusée pour cette appli (réglages du téléphone)." : "Le GPS ne répond pas ici." }; maj();
+  }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+  minuterie = setTimeout(() => { if (!POS && GPS.etat === "cherche") { GPS = { etat: "introuvable", raison: "Le GPS ne répond pas ici." }; maj(); } }, ATTENTE_GPS);
+  const t = setTimeout(() => navigator.geolocation.clearWatch(id), 60000);
+  finGps = () => { navigator.geolocation.clearWatch(id); clearTimeout(t); finGps = () => {}; };
 }
 let maj = () => {};
 
-/* Adresse lisible (Base Adresse Nationale), seulement pour rassurer l'habitant : le serveur refait le calcul. */
+/* Adresse lisible (Base Adresse Nationale), seulement pour rassurer l'habitant : le serveur refait le calcul. Sans réseau : rien. */
 async function adresse(p) {
   try {
     const r = await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${p.lon}&lat=${p.lat}&limit=1`).then(x => x.json());
     const f = r && r.features && r.features[0]; return f ? { rue: f.properties.name, ville: f.properties.city } : null;
   } catch { return null; }
 }
+/* Centre de la commune pour la carte quand le GPS ne donne rien. */
+async function centreCommune() {
+  const nom = (CONF.commune && CONF.commune.nom) || "";
+  if (!nom) return null;
+  try {
+    const r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(nom)}&type=municipality&limit=1`).then(x => x.json());
+    const f = r && r.features && r.features[0]; return f ? { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] } : null;
+  } catch { return null; }
+}
+const chargeCarte = src => new Promise((ok, ko) => {
+  if (src.endsWith(".css")) { if (!document.querySelector(`link[href="${src}"]`)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = src; document.head.appendChild(l); } return ok(); }
+  if (window.L) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("Carte indisponible sans réseau : décrivez le lieu en une ligne.")); document.head.appendChild(s);
+});
 
 /* ── Fenêtre ── */
 function fenetre() {
   FEN = document.getElementById("fen-signal"); ZONE = FEN.querySelector("[data-zone]");
   const avant = document.activeElement;
   const touche = e => { if (e.key === "Escape") fermer(); };
-  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); maj = () => {}; if (avant && avant.focus) avant.focus(); };
+  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); maj = () => {}; finGps(); clearTimeout(minuterie); if (SUIVI) SUIVI(); if (avant && avant.focus) avant.focus(); };
   FEN.querySelector("[data-fermer]").onclick = fermer;
   FEN.onclick = e => { if (e.target === FEN) fermer(); };
   document.addEventListener("keydown", touche);
@@ -97,80 +140,156 @@ function fenetre() {
 }
 const titre = t => { FEN.querySelector("h2").textContent = t; };
 
-/* Appui sur la tuile : l'appareil photo s'ouvre tout de suite (même geste), la position est cherchée en même temps. */
-export function photo(conf) {
-  CONF = conf || CONF;
+/* Appui sur la tuile : s'il reste une photo pas envoyée, on la propose d'abord ; sinon l'appareil photo s'ouvre tout de suite
+ * (même geste, exigé par le navigateur) et la position est cherchée en même temps. */
+export function photo(conf, onChange) {
+  CONF = conf || CONF; SUIVI = onChange || SUIVI;
+  if (BRC && BRC.photo) return reprise(BRC);
+  ouvrirAppareil();
+}
+function ouvrirAppareil() {
   const entree = document.createElement("input");
   entree.type = "file"; entree.accept = "image/*"; entree.setAttribute("capture", "environment");
   entree.style.display = "none"; document.body.appendChild(entree);
-  const finPos = suivrePosition();
-  entree.onchange = () => { const f = entree.files && entree.files[0]; entree.remove(); if (f) choisir(f); else finPos(); };
+  POS = null; suivrePosition();
+  entree.onchange = () => { const f = entree.files && entree.files[0]; entree.remove(); if (f) choisir(f); else { finGps(); clearTimeout(minuterie); } };
   entree.click();
+}
+function reprise(b) {
+  fenetre(); titre("Signaler un problème");
+  ZONE.innerHTML = `<div class="sg-merci"><img class="sg-vignette grande" alt="Votre photo" src="${esc(b.vignette)}">
+    <h3>Photo pas encore envoyée</h3><p>Prise le ${esc(new Date(b.date).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}. Elle est gardée sur ce téléphone.</p>
+    <div class="sg-fin"><button type="button" class="second" data-nouvelle>Nouvelle photo</button><button type="button" class="al-publier" data-reprendre>Terminer l'envoi</button></div></div>`;
+  ZONE.querySelector("[data-reprendre]").onclick = () => { POS = b.pos || null; if (!POS) suivrePosition(); else GPS = { etat: POS.manuel ? "carte" : "ok" }; formulaire(b); };
+  ZONE.querySelector("[data-nouvelle]").onclick = async () => { await oublierBrouillon(); FEN.querySelector("[data-fermer]").click(); ouvrirAppareil(); };
 }
 
 async function choisir(fichier) {
   fenetre(); titre("Signaler un problème");
   ZONE.innerHTML = `<p class="petit al-aide">Préparation de la photo…</p>`;
   let grande, vignette;
-  try { [grande, vignette] = await Promise.all([reduire(fichier, 1600, .8), reduire(fichier, 320, .6)]); }
-  catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
-  let mot = false, adr = null, demande = false;
+  try { grande = await reduire(fichier, 1600, .8); vignette = await reduire(fichier, 320, .6); }
+  catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p><div class="sg-fin"><button type="button" class="al-publier" data-reprise>Reprendre la photo</button></div>`; ZONE.querySelector("[data-reprise]").onclick = () => { FEN.querySelector("[data-fermer]").click(); ouvrirAppareil(); }; return; }
+  BR = { photo: grande, vignette, date: new Date().toISOString(), pos: POS && POS.lat ? POS : null, categorie: "", commentaire: "", lieu: "" };
+  garderBrouillon();
+  formulaire(BR);
+}
+
+function formulaire(b) {
+  BR = b;
+  let mot = !!b.commentaire, adr = null, demande = false, attendue = "";
   const cats = categories(CONF);
-  ZONE.innerHTML = `<div class="sg-tete"><img class="sg-vignette" alt="Votre photo" src="${vignette}"><div class="sg-ou" data-ou aria-live="polite"></div></div>
+  ZONE.innerHTML = `<div class="sg-tete"><img class="sg-vignette" alt="Votre photo" src="${esc(b.vignette)}"><div class="sg-ou" data-ou aria-live="polite"></div></div>
+    <div class="sg-lieu" data-zone-lieu hidden>
+      <div class="sg-boutons-lieu"><button type="button" class="second" data-reessayer>Réessayer le GPS</button><button type="button" class="second" data-carte-btn>Placer sur la carte</button></div>
+      <div data-carte-zone hidden><div class="sg-carte petite" data-carte></div><p class="petit al-aide" data-carte-aide>Touchez la carte à l'endroit du problème.</p><button type="button" class="al-publier" data-valider-lieu hidden>Valider ce lieu</button></div>
+      <label class="petit">Ou décrivez le lieu en une ligne<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…" value="${esc(b.lieu || "")}"></label>
+    </div>
     <h3 class="sg-q">C'est quoi ?</h3>
     <div class="sg-cats">${cats.map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${esc(c.nom)}</button>`).join("")}</div>
     <p class="petit al-aide" data-aide>Un appui sur la catégorie et c'est envoyé.</p>
     <button type="button" class="lien-clair sg-lien" data-mot>+ Ajouter un mot (facultatif)</button>
-    <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos"></textarea></label></div>
-    <div data-zone-lieu hidden><label class="petit">Où est-ce ? (position introuvable)<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…"></label></div>
+    <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
     <p class="al-msg ko" data-erreur hidden></p>
     <button type="button" class="al-publier" data-envoyer hidden>Envoyer</button>
-    <p class="petit al-aide sg-rgpd">Aucun nom n'est demandé. La photo et le lieu servent seulement à la mairie pour intervenir, puis sont effacés. Évitez de photographier des personnes.</p>`;
-  const ou = ZONE.querySelector("[data-ou]"), err = ZONE.querySelector("[data-erreur]");
+    <p class="petit al-aide sg-rgpd">La photo reste sur ce téléphone tant qu'elle n'est pas partie. Aucun nom n'est demandé. La photo et le lieu servent seulement à la mairie pour intervenir, puis sont effacés. Évitez de photographier des personnes.</p>`;
+  const q = s => ZONE.querySelector(s), ou = q("[data-ou]"), err = q("[data-erreur]"), zl = q("[data-zone-lieu]"), champLieu = q("[data-lieu]");
+  const dire = t => { err.hidden = !t; err.textContent = t || ""; if (t) err.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
   maj = () => {
     if (POS && POS.lat) {
-      ou.innerHTML = `<b>${esc(adr ? adr.rue : "Position prise")}</b><span class="petit">${adr ? esc(adr.ville) + " · " : ""}précision ${POS.precision} m</span>`;
-      ZONE.querySelector("[data-zone-lieu]").hidden = true;
+      const approx = !POS.manuel && POS.precision > 150;
+      ou.innerHTML = `<b>${esc(adr ? adr.rue : POS.manuel ? "Lieu placé sur la carte" : "Position prise")}</b><span class="petit">${adr ? esc(adr.ville) : ""}${adr && !POS.manuel ? " · " : ""}${POS.manuel ? "" : (approx ? "approximative, " : "") + "précision " + POS.precision + " m"}</span>`
+        + `<button type="button" class="lien-clair sg-lien petit" data-corriger>${approx ? "Préciser sur la carte" : "Corriger le lieu"}</button>`;
+      ou.querySelector("[data-corriger]").onclick = () => { zl.hidden = false; ouvrirCarte(); };
       if (!adr && !demande) { demande = true; adresse(POS).then(a => { adr = a; maj(); }); }
-    } else if (POS && POS.refus) { ou.innerHTML = `<b>Position introuvable</b><span class="petit">Dites où c'est, en une ligne.</span>`; ZONE.querySelector("[data-zone-lieu]").hidden = false; }
-    else ou.innerHTML = `<b>Recherche de la position…</b><span class="petit">Restez sur place un instant.</span>`;
+      if (!approx && q("[data-carte-zone]").hidden) zl.hidden = true;
+      if (attendue) { const c = attendue; attendue = ""; envoyerAvec(c); }
+    } else if (GPS.etat === "introuvable") {
+      ou.innerHTML = `<b>Position introuvable</b><span class="petit">${esc(GPS.raison || "")} Placez le point sur la carte ou décrivez le lieu.</span>`;
+      zl.hidden = false;
+      if (attendue) { attendue = ""; dire("Indiquez où c'est : placez le point sur la carte (envoi aussitôt validé), ou décrivez le lieu puis « Envoyer »."); q("[data-envoyer]").hidden = false; }
+    } else ou.innerHTML = `<b>Recherche de la position…</b><span class="petit">Restez sur place un instant. Vous pouvez déjà choisir la catégorie.</span>`;
   };
   maj();
-  let choisie = "";
+  q("[data-reessayer]").onclick = () => { dire(""); POS = null; adr = null; demande = false; suivrePosition(); maj(); };
+  let carteL = null, repere = null;
+  const ouvrirCarte = async () => {
+    const z = q("[data-carte-zone]"); z.hidden = false; dire("");
+    if (carteL) { carteL.invalidateSize(); return; }
+    try { await chargeCarte("leaflet.css"); await chargeCarte("leaflet.js"); } catch (e) { q("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; champLieu.focus(); return; }
+    const c = POS && POS.lat ? POS : await centreCommune();
+    carteL = window.L.map(q("[data-carte]"), { zoomControl: true }).setView(c ? [c.lat, c.lon] : [46.6, 2.4], c ? (POS && POS.lat ? 17 : 15) : 5);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carteL);
+    const poser = ll => {
+      if (repere) repere.setLatLng(ll); else repere = window.L.marker(ll, { draggable: true, icon: window.L.divIcon({ className: "", html: '<span class="sg-m sg-m-normal"></span>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(carteL);
+      q("[data-valider-lieu]").hidden = false; q("[data-carte-aide]").textContent = "Vous pouvez déplacer le point, puis « Valider ce lieu ».";
+    };
+    if (POS && POS.lat) poser([POS.lat, POS.lon]);
+    carteL.on("click", e => poser(e.latlng));
+    setTimeout(() => carteL.invalidateSize(), 60);
+  };
+  q("[data-carte-btn]").onclick = ouvrirCarte;
+  q("[data-valider-lieu]").onclick = () => {
+    if (!repere) return; const ll = repere.getLatLng();
+    finGps(); clearTimeout(minuterie);
+    POS = { lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6), precision: 0, manuel: true }; GPS = { etat: "carte" };
+    BR.pos = POS; garderBrouillon(); adr = null; demande = false;
+    q("[data-carte-zone]").hidden = true; zl.hidden = true; maj();
+    if (choisie && !mot) envoyerAvec(choisie);
+  };
+  champLieu.oninput = () => { BR.lieu = champLieu.value.trim(); garderBrouillon(); dire(""); if (!mot) { q("[data-envoyer]").hidden = BR.lieu.length < 3 || !!(POS && POS.lat); } };
+  let choisie = b.categorie || "";
   const envoyerAvec = async cat => {
-    const lieu = ZONE.querySelector("[data-lieu]").value.trim();
-    if (!(POS && POS.lat) && lieu.length < 3) { ZONE.querySelector("[data-zone-lieu]").hidden = false; err.hidden = false; err.textContent = POS && POS.refus ? "Indiquez où c'est (rue, lieu)." : "La position arrive : réessayez dans un instant, ou indiquez où c'est."; ZONE.querySelector("[data-zone-lieu]").hidden = false; return; }
-    await envoyer({ categorie: cat, photo: grande, vignette, commentaire: ZONE.querySelector("[data-texte]").value.trim(), lieu, adresse: adr ? adr.rue : "" });
+    choisie = cat; BR.categorie = cat; garderBrouillon();
+    ZONE.querySelectorAll("[data-cat]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.cat === cat)));
+    const lieu = champLieu.value.trim();
+    if (!(POS && POS.lat) && lieu.length < 3) {
+      if (GPS.etat === "cherche") { attendue = cat; ou.innerHTML = `<b>Encore un instant…</b><span class="petit">Recherche de la position (quelques secondes au plus).</span>`; return; }
+      zl.hidden = false; dire("Indiquez où c'est : placez le point sur la carte (envoi aussitôt validé), ou décrivez le lieu puis « Envoyer »."); q("[data-envoyer]").hidden = false; return;
+    }
+    await envoyer({ categorie: cat, commentaire: q("[data-texte]").value.trim(), lieu, adresse: adr ? adr.rue : "" });
   };
-  ZONE.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => {
-    if (!mot) return envoyerAvec(b.dataset.cat);
-    choisie = b.dataset.cat; ZONE.querySelectorAll("[data-cat]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-  });
-  ZONE.querySelector("[data-mot]").onclick = e => {
-    mot = true; e.target.hidden = true; ZONE.querySelector("[data-zone-mot]").hidden = false; ZONE.querySelector("[data-envoyer]").hidden = false;
-    ZONE.querySelector("[data-aide]").textContent = "Choisissez la catégorie, écrivez votre mot, puis « Envoyer ».";
-    ZONE.querySelector("[data-texte]").focus();
+  ZONE.querySelectorAll("[data-cat]").forEach(x => { if (x.dataset.cat === choisie) x.setAttribute("aria-pressed", "true"); x.onclick = () => {
+    if (!mot) return envoyerAvec(x.dataset.cat);
+    choisie = x.dataset.cat; BR.categorie = choisie; garderBrouillon(); ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y === x)));
+  }; });
+  const ouvrirMot = () => {
+    mot = true; q("[data-mot]").hidden = true; q("[data-zone-mot]").hidden = false; q("[data-envoyer]").hidden = false;
+    q("[data-aide]").textContent = "Choisissez la catégorie, écrivez votre mot, puis « Envoyer ».";
   };
-  ZONE.querySelector("[data-envoyer]").onclick = () => { if (!choisie) { err.hidden = false; err.textContent = "Choisissez d'abord la catégorie."; return; } envoyerAvec(choisie); };
+  q("[data-mot]").onclick = () => { ouvrirMot(); q("[data-texte]").focus(); };
+  if (mot) ouvrirMot();
+  q("[data-texte]").oninput = e => { BR.commentaire = e.target.value; garderBrouillon(); };
+  q("[data-envoyer]").onclick = () => { if (!choisie) { dire("Choisissez d'abord la catégorie."); return; } envoyerAvec(choisie); };
 }
 
 async function envoyer(s) {
-  const m = memoire(), nom = (categories(CONF).find(c => c.id === s.categorie) || {}).nom || "";
-  const corps = { appareil: m.appareil, categorie: s.categorie, photo: s.photo, vignette: s.vignette, commentaire: s.commentaire, lieu: s.lieu,
+  const m = memoire(), nom = (categories(CONF).find(c => c.id === s.categorie) || {}).nom || "", b = BR;
+  const corps = { appareil: m.appareil, categorie: s.categorie, photo: b.photo, vignette: b.vignette, commentaire: s.commentaire, lieu: s.lieu || (POS && POS.manuel ? "Point placé sur la carte" : ""),
     lat: POS && POS.lat, lon: POS && POS.lon, precision: POS && POS.precision };
-  const local = { cle: "l" + Date.now(), id: "", categorie: s.categorie, nom, adresse: s.adresse || s.lieu, date: new Date().toISOString(), vignette: s.vignette, etat: "attente" };
-  m.liste.unshift(local); m.liste = m.liste.slice(0, 30); garder(m);
   maj = () => {};
   ZONE.innerHTML = `<p class="petit al-aide">Envoi…</p>`;
   let r;
   try { r = await appelSignal("signalement_envoyer", corps); }
   catch (e) {
-    if (e.definitif) { m.liste = m.liste.filter(x => x !== local && x.cle !== local.cle); garder(m); ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
-    try { await file("mettre", { cle: local.cle, corps }); } catch {}
-    ZONE.innerHTML = `<div class="sg-merci"><h3>Pas de réseau</h3><p>Votre signalement est gardé sur ce téléphone. Il partira tout seul dès que le réseau revient.</p>${boutonsFin()}</div>`;
+    if (e.definitif) {
+      // Refus du serveur (lieu hors commune, limite du jour…) : la photo reste gardée, on peut corriger.
+      ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p><p class="petit al-aide">Votre photo est toujours gardée sur ce téléphone.</p>
+        <div class="sg-fin"><button type="button" class="second" data-abandon>Abandonner</button><button type="button" class="al-publier" data-corriger>Corriger</button></div>`;
+      ZONE.querySelector("[data-corriger]").onclick = () => formulaire(b);
+      ZONE.querySelector("[data-abandon]").onclick = async () => { await oublierBrouillon(); FEN.querySelector("[data-fermer]").click(); };
+      return;
+    }
+    // Pas de réseau (ou serveur injoignable) : file d'attente, comme Collecte. Le brouillon devient un envoi en attente.
+    const local = { cle: "l" + Date.now(), id: "", categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: b.date || new Date().toISOString(), vignette: b.vignette, etat: "attente" };
+    try { await file("mettre", { cle: local.cle, corps }); m.liste.unshift(local); m.liste = m.liste.slice(0, 30); garder(m); await oublierBrouillon(); }
+    catch { ZONE.innerHTML = `<p class="al-msg ko">Pas de réseau. Votre photo reste gardée : touchez la tuile plus tard pour terminer l'envoi.</p>${boutonsFin()}`; brancherFin(); return; }
+    ZONE.innerHTML = `<div class="sg-merci"><h3>Pas de réseau</h3><p>Votre signalement est gardé sur ce téléphone. Il partira tout seul dès que le réseau revient (à la prochaine ouverture de l'appli au plus tard).</p>${boutonsFin()}</div>`;
     brancherFin(); return;
   }
-  noter(local.cle, r);
+  await oublierBrouillon(); finGps();
+  m.liste.unshift({ cle: "l" + Date.now(), id: r.id, categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: new Date().toISOString(), vignette: b.vignette, etat: "recu", compteur: r.compteur || 1 });
+  m.liste = m.liste.slice(0, 30); garder(m);
   ZONE.innerHTML = `<div class="sg-merci"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
     <h3>Merci, c'est envoyé</h3>
     <p>${r.compteur > 1 ? `Ce problème avait déjà été signalé : votre envoi <b>renforce l'alerte</b> (${r.compteur} habitants).` : `Signalement <b>n° ${esc(r.id)}</b> transmis à la mairie.`}</p>

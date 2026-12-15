@@ -99,14 +99,16 @@ async function demarrer() {
 function brancherSignaler(conf, ouvrir) {
   const t = document.querySelector('#tuiles a[data-id="signaler"]');
   if (!t) return;
-  t.onclick = e => { e.preventDefault(); signaler.photo(conf); };
+  t.onclick = e => { e.preventDefault(); signaler.photo(conf, mes); };
   const mes = () => {
-    let b = document.getElementById("mes-sig"); const n = signaler.mesSignalements(conf).length;
-    if (!n) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "mes-sig"; b.className = "mes-sig"; t.after(b); b.onclick = () => signaler.ouvrirMes(conf, mes); }
-    b.textContent = "Mes signalements (" + n + ")";
+    let b = document.getElementById("mes-sig"); const n = signaler.mesSignalements(conf).length, br = signaler.brouillon();
+    if (!n && !br) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "mes-sig"; b.className = "mes-sig"; t.after(b); }
+    b.onclick = () => signaler.brouillon() ? signaler.photo(conf, mes) : signaler.ouvrirMes(conf, mes);
+    b.textContent = br ? "📷 Une photo attend d'être envoyée" : "Mes signalements (" + n + ")";
   };
   mes();
+  signaler.preparer(conf).then(mes).catch(() => {});
   signaler.vider(conf).then(mes).catch(() => {});
   addEventListener("online", () => signaler.vider(conf).then(mes).catch(() => {}));
   if (ouvrir === "suivi") signaler.ouvrirMes(conf, mes);

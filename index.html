@@ -208,6 +208,11 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .sg-vignette { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
 .sg-ou { display: flex; flex-direction: column; gap: 2px; font-size: 15px; } .sg-ou .petit { color: var(--muted); }
 .sg-q { margin: 4px 0 0; font-size: 17px; }
+.sg-lieu { display: flex; flex-direction: column; gap: 8px; background: #FFF6E5; border-radius: 14px; padding: 10px; }
+.sg-boutons-lieu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .sg-boutons-lieu .second { margin: 0; min-height: 44px; }
+.sg-carte.petite { height: 240px; }
+.sg-vignette.grande { width: 140px; height: 140px; margin: 0 auto; display: block; }
+.sg-ou .sg-lien { align-self: flex-start; padding: 2px 0; }
 .sg-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sg-cat { min-height: 64px; border: 0; border-radius: 14px; background: var(--surface); color: var(--brand); font: 700 15px/1.2 var(--font); box-shadow: 0 1px 2px rgba(0,0,0,.1); cursor: pointer; padding: 6px 10px; }
 .sg-cat:active, .sg-cat[aria-pressed="true"] { background: var(--brand); color: #fff; }
