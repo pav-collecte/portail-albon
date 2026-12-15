@@ -64,6 +64,7 @@ export async function afficher(el, porte) {
   el.querySelector("[data-sortir]").onclick = () => { ecrire(null); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
+  if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
   const bq = el.querySelector("[data-quartier]");
   if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code));
   const bs = el.querySelector("[data-signalements]");
