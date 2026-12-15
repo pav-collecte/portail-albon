@@ -414,7 +414,7 @@ function inviter(cat) { if (!referentsOuverts()) return false; const c = categor
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des points de tri"; };
 const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : une photo du point de tri de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
-  ${lienMeteo() ? `<button type="button" class="lien-clair sg-lien" data-meteo>👀 Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
+  ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span aria-hidden="true">🌤️</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <button type="button" class="al-publier" data-referent>Devenir référent</button></div>`;
 function brancherInvitation(lieu) { const bt = ZONE.querySelector("[data-referent]"); if (bt) bt.onclick = () => formReferent(lieu || {}); brancherMeteo(); }
 /* La météo des points de tri en fenêtre, pour montrer à quoi servent les photos du référent (demande de sixtine du 15/12). */
@@ -436,9 +436,10 @@ function formReferent(lieu) {
   titre("Devenir référent");
   ZONE.innerHTML = `<form class="sg-ref-form" data-ref-form novalidate>
     <p>Un référent de quartier, c'est un habitant qui donne un coup de main à la mairie :</p>
-    <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs)${lienMeteo() ? ` <button type="button" class="lien-clair sg-lien" data-meteo>voir</button>` : ""} ;</li>
+    <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs) ;</li>
       <li>📍 il voit les signalements autour de chez lui et dit si c'est toujours là ou réglé ;</li>
       <li>⭐ ses signalements arrivent en priorité.</li></ul>
+    ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span aria-hidden="true">🌤️</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
     <p class="petit al-aide">La mairie valide votre demande : votre accès s'ouvre alors tout seul dans cette appli (🔔). Vous pouvez arrêter quand vous voulez.</p>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" required></label>
     <p class="petit al-aide">Seul votre prénom est gardé par la mairie, effacé si vous arrêtez.</p>
