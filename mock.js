@@ -89,5 +89,11 @@ export async function repondreSignal(b) {
   }
   if (b.action === "signalement_suivi") return { ok: true, signalements: SIG.filter(s => (b.ids || []).includes(s.id)).map(s => ({ id: s.id, etat: s.etat, message: s.message || "", transmis: s.transmis || "", compteur: s.compteur })) };
   if (b.action === "signalement_prevenir") return { ok: true };
+  if (b.action === "signalement_annuler") {
+    const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
+    if (s.etat !== "recu") return { ok: false, message: "La mairie s'en occupe déjà : il ne peut plus être annulé." };
+    if (s.compteur > 1) { s.compteur--; return { ok: true, etat: "retire", message: "Votre envoi est retiré. Le problème reste signalé par d'autres habitants." }; }
+    s.etat = "annule"; SIG.splice(SIG.indexOf(s), 1); return { ok: true, etat: "annule", message: "Signalement annulé." };
+  }
   return { ok: false, message: "Action inconnue : " + b.action };
 }

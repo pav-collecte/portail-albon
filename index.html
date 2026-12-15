@@ -213,6 +213,10 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .sg-carte.petite { height: 240px; }
 .sg-vignette.grande { width: 140px; height: 140px; margin: 0 auto; display: block; }
 .sg-ou .sg-lien { align-self: flex-start; padding: 2px 0; }
+.sg-annuler, .sg-merci .sg-annuler { color: var(--muted); font-size: 13px; text-decoration: underline; min-height: 40px; align-self: center; }
+.sg-ligne .sg-annuler { min-height: 32px; padding: 0; align-self: flex-start; }
+.sg-annuler.rouge { color: #B3261E; font-weight: 700; text-decoration: none; }
+.sg-etat.et-annule, .sg-etat.et-retire { background: #EFEFEF; color: #6B6B6B; }
 .sg-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sg-cat { min-height: 64px; border: 0; border-radius: 14px; background: var(--surface); color: var(--brand); font: 700 15px/1.2 var(--font); box-shadow: 0 1px 2px rgba(0,0,0,.1); cursor: pointer; padding: 6px 10px; }
 .sg-cat:active, .sg-cat[aria-pressed="true"] { background: var(--brand); color: #fff; }

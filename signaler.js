@@ -10,7 +10,30 @@ export const CATEGORIES = [
   { id: "route", nom: "Route, trottoir" }, { id: "eclairage", nom: "Éclairage" }, { id: "depot", nom: "Dépôt sauvage" },
   { id: "tri", nom: "Point de tri" }, { id: "vegetation", nom: "Arbre, végétation" }, { id: "autre", nom: "Autre" },
 ];
-export const ETATS = { attente: "Pas encore parti", recu: "Reçu", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos" };
+export const ETATS = { attente: "Pas encore parti", recu: "Reçu", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos", annule: "Annulé", retire: "Envoi retiré" };
+
+/* ── Sons, comme Collecte : deux notes montantes + courte vibration quand c'est parti ; trois notes basses + longue
+ * vibration si c'est gardé faute de réseau ; deux notes descendantes si refusé. Le navigateur n'autorise le son qu'après
+ * un geste : le contexte audio est ouvert à l'appui (catégorie, Envoyer, Valider ce lieu). ── */
+let AUDIO = null;
+const debloquerSon = () => { try { AUDIO = AUDIO || new (window.AudioContext || window.webkitAudioContext)(); if (AUDIO.state === "suspended") AUDIO.resume(); } catch {} };
+function notes(liste, type, vol, vib) {
+  try { if (navigator.vibrate) navigator.vibrate(vib); } catch {}
+  try {
+    if (!AUDIO || document.visibilityState !== "visible") return;
+    if (AUDIO.state === "suspended") AUDIO.resume();
+    const t = AUDIO.currentTime + 0.02;
+    liste.forEach(([f, d, l]) => {
+      const o = AUDIO.createOscillator(), g = AUDIO.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(vol, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + l);
+      o.connect(g); g.connect(AUDIO.destination); o.start(t + d); o.stop(t + d + l + 0.05);
+    });
+  } catch {}
+}
+const sonOk = () => notes([[880, 0, 0.28], [1318.5, 0.13, 0.28]], "sine", 0.3, 60);
+const sonAttente = () => notes([[220, 0, 0.18], [220, 0.24, 0.18], [147, 0.48, 0.55]], "square", 0.25, [250, 100, 250, 100, 400]);
+const sonRefus = () => notes([[392, 0, 0.32], [262, 0.18, 0.32]], "triangle", 0.35, [120, 80, 120]);
 export const categories = conf => {
   const l = conf && conf.signalements && Array.isArray(conf.signalements.categories) ? conf.signalements.categories.filter(c => c && /^[a-z0-9-]{1,30}$/.test(c.id) && c.nom) : [];
   return l.length ? l.slice(0, 8) : CATEGORIES;
@@ -230,7 +253,7 @@ function formulaire(b) {
   };
   q("[data-carte-btn]").onclick = ouvrirCarte;
   q("[data-valider-lieu]").onclick = () => {
-    if (!repere) return; const ll = repere.getLatLng();
+    if (!repere) return; debloquerSon(); const ll = repere.getLatLng();
     finGps(); clearTimeout(minuterie);
     POS = { lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6), precision: 0, manuel: true }; GPS = { etat: "carte" };
     BR.pos = POS; garderBrouillon(); adr = null; demande = false;
@@ -240,7 +263,7 @@ function formulaire(b) {
   champLieu.oninput = () => { BR.lieu = champLieu.value.trim(); garderBrouillon(); dire(""); if (!mot) { q("[data-envoyer]").hidden = BR.lieu.length < 3 || !!(POS && POS.lat); } };
   let choisie = b.categorie || "";
   const envoyerAvec = async cat => {
-    choisie = cat; BR.categorie = cat; garderBrouillon();
+    debloquerSon(); choisie = cat; BR.categorie = cat; garderBrouillon();
     ZONE.querySelectorAll("[data-cat]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.cat === cat)));
     const lieu = champLieu.value.trim();
     if (!(POS && POS.lat) && lieu.length < 3) {
@@ -274,6 +297,7 @@ async function envoyer(s) {
   catch (e) {
     if (e.definitif) {
       // Refus du serveur (lieu hors commune, limite du jour…) : la photo reste gardée, on peut corriger.
+      sonRefus();
       ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p><p class="petit al-aide">Votre photo est toujours gardée sur ce téléphone.</p>
         <div class="sg-fin"><button type="button" class="second" data-abandon>Abandonner</button><button type="button" class="al-publier" data-corriger>Corriger</button></div>`;
       ZONE.querySelector("[data-corriger]").onclick = () => formulaire(b);
@@ -284,17 +308,19 @@ async function envoyer(s) {
     const local = { cle: "l" + Date.now(), id: "", categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: b.date || new Date().toISOString(), vignette: b.vignette, etat: "attente" };
     try { await file("mettre", { cle: local.cle, corps }); m.liste.unshift(local); m.liste = m.liste.slice(0, 30); garder(m); await oublierBrouillon(); }
     catch { ZONE.innerHTML = `<p class="al-msg ko">Pas de réseau. Votre photo reste gardée : touchez la tuile plus tard pour terminer l'envoi.</p>${boutonsFin()}`; brancherFin(); return; }
-    ZONE.innerHTML = `<div class="sg-merci"><h3>Pas de réseau</h3><p>Votre signalement est gardé sur ce téléphone. Il partira tout seul dès que le réseau revient (à la prochaine ouverture de l'appli au plus tard).</p>${boutonsFin()}</div>`;
+    sonAttente();
+    ZONE.innerHTML = `<div class="sg-merci"><h3>Pas de réseau</h3><p>Votre signalement est gardé sur ce téléphone. Il partira tout seul dès que le réseau revient (à la prochaine ouverture de l'appli au plus tard).</p>${boutonsFin(local.cle)}</div>`;
     brancherFin(); return;
   }
-  await oublierBrouillon(); finGps();
-  m.liste.unshift({ cle: "l" + Date.now(), id: r.id, categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: new Date().toISOString(), vignette: b.vignette, etat: "recu", compteur: r.compteur || 1 });
+  await oublierBrouillon(); finGps(); sonOk();
+  const cleL = "l" + Date.now();
+  m.liste.unshift({ cle: cleL, id: r.id, categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: new Date().toISOString(), vignette: b.vignette, etat: "recu", compteur: r.compteur || 1 });
   m.liste = m.liste.slice(0, 30); garder(m);
   ZONE.innerHTML = `<div class="sg-merci"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
     <h3>Merci, c'est envoyé</h3>
     <p>${r.compteur > 1 ? `Ce problème avait déjà été signalé : votre envoi <b>renforce l'alerte</b> (${r.compteur} habitants).` : `Signalement <b>n° ${esc(r.id)}</b> transmis à la mairie.`}</p>
     <form class="sg-prevenir" data-prevenir><label class="petit">Être prévenu par e-mail quand c'est réglé (facultatif)<input type="email" name="email" autocomplete="email" placeholder="vous@exemple.fr"></label><button type="submit" class="second">Me prévenir</button><span class="petit" data-pmsg></span></form>
-    ${boutonsFin()}</div>`;
+    ${boutonsFin(cleL)}</div>`;
   const f = ZONE.querySelector("[data-prevenir]");
   f.onsubmit = async e => {
     e.preventDefault(); const em = f.email.value.trim(), msg = f.querySelector("[data-pmsg]");
@@ -305,11 +331,32 @@ async function envoyer(s) {
   };
   brancherFin();
 }
-const boutonsFin = () => `<div class="sg-fin"><button type="button" class="second" data-mes>Mes signalements</button><button type="button" class="al-publier" data-ok>Terminé</button></div>`;
+const boutonsFin = cle => `<div class="sg-fin"><button type="button" class="second" data-mes>Mes signalements</button><button type="button" class="al-publier" data-ok>Terminé</button></div>`
+  + (cle ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(cle)}">Annuler cet envoi</button><p class="petit" data-amsg></p>` : "");
 function brancherFin() {
   ZONE.querySelector("[data-ok]").onclick = () => FEN.querySelector("[data-fermer]").click();
   ZONE.querySelector("[data-mes]").onclick = () => liste();
+  const a = ZONE.querySelector("[data-annuler]");
+  if (a) a.onclick = () => confirmerAnnulation(a, ZONE.querySelector("[data-amsg]"), () => {
+    ZONE.innerHTML = `<div class="sg-merci"><h3>Envoi annulé</h3><p>${esc(a.dataset.fait || "C'est annulé.")}</p>${boutonsFin()}</div>`; brancherFin(); });
   if (SUIVI) SUIVI();
+}
+
+/* ── Annuler son envoi (demande de sixtine) : en deux appuis. Tant qu'il attend sur le téléphone, il est simplement retiré
+ * de la file ; une fois parti, possible tant que la mairie ne l'a pas pris en charge (« Reçu »). S'il renforçait le
+ * signalement d'autres habitants, seul cet envoi est retiré (le compteur baisse). ── */
+async function annulerEnvoi(cleLocale) {
+  const m = memoire(), s = m.liste.find(x => x.cle === cleLocale);
+  if (!s) throw new Error("Signalement introuvable sur ce téléphone.");
+  if (s.etat === "attente" || !s.id) { await file("effacer", cleLocale).catch(() => {}); Object.assign(s, { etat: "annule", message: "" }); garder(m); return "Il ne partira pas."; }
+  const r = await appelSignal("signalement_annuler", { appareil: m.appareil, id: s.id });
+  Object.assign(s, { etat: r.etat === "retire" ? "retire" : "annule" }); garder(m); return r.message || "C'est annulé.";
+}
+function confirmerAnnulation(bouton, zoneMsg, fini) {
+  if (bouton.dataset.sur !== "1") { bouton.dataset.sur = "1"; bouton.textContent = "Confirmer l'annulation"; bouton.classList.add("rouge"); return; }
+  bouton.disabled = true; if (zoneMsg) zoneMsg.textContent = "…";
+  annulerEnvoi(bouton.dataset.annuler).then(t => { bouton.dataset.fait = t; if (SUIVI) SUIVI(); fini(t); })
+    .catch(e => { bouton.disabled = false; if (zoneMsg) zoneMsg.textContent = e.message; });
 }
 
 /* ── Mes signalements : gardés sur ce téléphone, état relu sur le serveur ── */
@@ -321,13 +368,15 @@ async function liste() {
     ZONE.innerHTML = (note ? `<p class="petit al-aide">${esc(note)}</p>` : "")
       + (l.length ? l.map(s => `<div class="sg-ligne"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : ""}</div>`
         + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b><span class="petit">${esc(s.adresse || "")}${s.adresse ? " · " : ""}${esc(new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}${s.id ? " · n° " + esc(s.id) : ""}</span>`
-        + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "") + `</div>`
+        + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
+        + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">Annuler</button><span class="petit" data-amsg></span>` : "") + `</div>`
         + `<span class="sg-etat et-${esc(s.etat)}">${esc(s.etat === "transmis" && s.transmis ? "Transmis : " + s.transmis : ETATS[s.etat] || "")}</span></div>`).join("")
         : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`);
+    ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
   };
   dessiner("Mise à jour…");
   await vider(CONF);
-  const m = memoire(), ids = m.liste.filter(s => s.id && !["regle", "refuse"].includes(s.etat) || (s.etat === "regle" && !s.vignette_apres && s.id)).map(s => s.id);
+  const m = memoire(), ids = m.liste.filter(s => s.id && !["regle", "refuse", "annule", "retire"].includes(s.etat) || (s.etat === "regle" && !s.vignette_apres && s.id)).map(s => s.id);
   if (!ids.length) { dessiner(""); return; }
   try {
     const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
