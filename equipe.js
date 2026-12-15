@@ -19,12 +19,18 @@ const lire = () => { try { return localStorage.getItem(CLE); } catch { return nu
 const ecrire = v => { try { v == null ? localStorage.removeItem(CLE) : localStorage.setItem(CLE, v); } catch {} };
 
 export function regler(conf) { CONF = conf || {}; CLE = "pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune"); }
+/* Deux accès sur un même téléphone (15/12, sixtine : élue ET référente en test) : le code remplacé est gardé à part
+ * et « Basculer » passe de l'un à l'autre ; « Se déconnecter » ramène à l'autre accès s'il existe. */
+const cleAutre = () => CLE.replace("pav-portail-code-", "pav-portail-code-autre-");
+const autre = () => { try { return localStorage.getItem(cleAutre()); } catch { return null; } };
+const garderAutre = v => { try { v ? localStorage.setItem(cleAutre(), v) : localStorage.removeItem(cleAutre()); } catch {} };
+const changer = v => { const a = lire(); if (a && v && a !== v) garderAutre(a); ecrire(v); };
 
 /* Code reçu dans l'adresse (#code=…) : gardé puis retiré de la barre d'adresse. */
 export function codeAdresse() {
   try {
     const u = new URL(location.href), h = new URLSearchParams(u.hash.replace(/^#/, "")), c = h.get("code");
-    if (!c) return; ecrire(c.trim().toUpperCase()); h.delete("code");
+    if (!c) return; changer(c.trim().toUpperCase()); h.delete("code");
     const reste = h.toString(); history.replaceState(null, "", u.pathname + u.search + (reste ? "#" + reste : ""));
   } catch {}
 }
@@ -63,7 +69,7 @@ export async function afficher(el, porte) {
   const refSeul = quartier && !alertes && !signal;
   placer(el, refSeul);
   el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
-    + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
+    + `<span class="outils-actions">${autre() && autre() !== code ? `<button type="button" class="lien-clair" data-basculer>${refSeul ? "↔ Mon accès élu / agent" : "↔ Mon accès référent"}</button>` : ""}<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></span></div>`
     + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
@@ -71,7 +77,9 @@ export async function afficher(el, porte) {
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Mon quartier</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
-  el.querySelector("[data-sortir]").onclick = () => { ecrire(null); placer(el, false); afficher(el, porte); };
+  el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
+  const bb = el.querySelector("[data-basculer]");
+  if (bb) bb.onclick = () => { const a = autre(); garderAutre(code); ecrire(a); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
@@ -144,6 +152,6 @@ export function brancherPorte(porte, el) {
     msg.textContent = "Vérification…";
     try { const p = await appel("portail_entrer", { code: c }); if (!p || p.ok === false) throw new Error((p && p.message) || "Code inconnu."); }
     catch (er) { msg.textContent = er.message; return; }
-    ecrire(c); champ.value = ""; msg.textContent = ""; f.hidden = true; afficher(el, porte);
+    changer(c); champ.value = ""; msg.textContent = ""; f.hidden = true; afficher(el, porte);
   };
 }

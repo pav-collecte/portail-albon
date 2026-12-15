@@ -505,7 +505,7 @@ async function liste() {
       + (l.some(finis) ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien sg-annuler" data-effacer>Effacer l'historique (${l.filter(finis).length} terminé${l.filter(finis).length > 1 ? "s" : ""})</button></p>` : "");
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
     const bo = ZONE.querySelector("[data-ouvrir-ref]");
-    if (bo) bo.onclick = () => { try { localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
+    if (bo) bo.onclick = () => { try { const av = localStorage.getItem(cleCode()); if (av && av !== notifCode) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
     if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`);
       const bl = ZONE.querySelector("[data-referent]"); bl.onclick = () => { const p = bl.parentElement; p.outerHTML = blocInvitation(); brancherInvitation({}); const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } }; }
     const ef = ZONE.querySelector("[data-effacer]");
