@@ -2,6 +2,7 @@
  * Il voit les signalements autour de chez lui (sans photo ni donnée des autres habitants) et dit en un appui
  * « Toujours là » (le compteur monte, priorité haute au moins) ou « Réglé, vu sur place » (la mairie est prévenue par e-mail).
  * Ses propres signalements partent de la tuile « Signaler un problème » : marqués « Référent », en priorité. */
+import { ICONES } from "./tuiles.js";
 import { appelSignal } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -15,7 +16,7 @@ const distance = d => d == null ? "" : d < 1000 ? d + " m" : (d / 1000).toFixed(
 export function ouvrir(code, conf) {
   CODE = code; CONF = conf || {}; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
   const h = FEN.querySelector("h2"), avant = document.activeElement;
-  h.textContent = "Mon quartier";
+  h.textContent = "Incidents du quartier";
   const touche = e => { if (e.key === "Escape") fermer(); };
   const fermer = () => { FEN.hidden = true; h.textContent = "Signalements"; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); };
   FEN.querySelector("[data-fermer]").onclick = fermer;
@@ -68,7 +69,7 @@ async function meteoQuartier(el, centre, rayon) {
     el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>Météo de mon quartier</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} emplacement${pts.length > 1 ? "s" : ""} de poubelles à moins de ${esc(distance(rayon))}</span></div></div>`
       + (pts.length ? `<ul class="mq-liste">${pts.map(p => `<li>${pastille(p.lettre)}<span><b>${esc(p.nom)}</b><span class="petit">${esc(distance(Math.round(p.d)))}${p.dernier ? " · relevé " + esc(quand(p.dernier)) : " · jamais relevé"}</span></span></li>`).join("")}</ul>`
         : `<p class="petit al-aide">Aucune poubelle enregistrée près de chez vous.</p>`)
-      + `<button type="button" class="sg-btn-meteo" data-meteo-detail><span aria-hidden="true">🌤️</span> Photos et historique de mon quartier</button>`
+      + `<button type="button" class="sg-btn-meteo" data-meteo-detail><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Photos et historique de mon quartier</button>`
       + `<p class="petit al-aide">Une photo avec « Photographier les poubelles » met cette météo à jour.</p>`;
     el.hidden = false;
     // Le détail = exactement la page Météo, limitée au quartier (?autour=lat,lon,rayon), en plein écran.

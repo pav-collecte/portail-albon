@@ -3,6 +3,7 @@
  * SES signalements (Mes signalements) et pour compter les habitants différents qui signalent le même problème.
  * Sans réseau : le signalement attend sur l'appareil (IndexedDB) et part tout seul au retour du réseau.
  * Réglages par commune (console → Appli mairie → Signalements) : config.json → signalements { endpoint, categories }. */
+import { ICONES } from "./tuiles.js";
 import { appelSignal } from "./serveur.js";
 import { dessin } from "./sg-dessins.js";
 
@@ -414,7 +415,7 @@ function inviter(cat) { if (!referentsOuverts()) return false; const c = categor
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
 const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : une photo des poubelles de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
-  ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span aria-hidden="true">🌤️</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
+  ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
     <p class="al-msg ko" data-rmsg hidden></p>

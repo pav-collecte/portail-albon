@@ -92,7 +92,7 @@ export async function afficher(el, porte) {
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Alertes</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
-      + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Mon quartier</span></button>` : "") + `</div>`
+      + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
