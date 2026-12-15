@@ -80,7 +80,7 @@ export async function repondreSignal(b) {
     return { ok: true, message: "Merci : la mairie est prévenue." };
   }
   if (b.action === "referent_demande") return { ok: true, message: "Démonstration : demande envoyée. La mairie vous répondrait par e-mail." };
-  if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }
+  if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, lien: x && b.decision === "accepter" ? "https://appli.exemple.fr/#code=" + x.code : "", nom: x && x.nom, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }
   const equipe = ["signalements_liste", "signalement_photo", "signalement_maj"];
   if (equipe.includes(b.action)) {
     const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
