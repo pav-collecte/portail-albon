@@ -410,11 +410,11 @@ const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" 
 // Un élu ou un agent connecté la voit aussi (pour essayer, ou pour devenir référent de son propre quartier).
 // Mode test réglé dans la console : l'invitation revient toujours (on peut redemander pendant les essais).
 const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (CONF.signalements.referents_test === true || (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })());
-const POUBELLE = /tri|poubel|d[ée]chet|ordure|conteneur|verre|emballage|encombrant|d[ée]p[oô]t/i;
-function inviter(cat) { if (!referentsOuverts()) return false; const c = categories(CONF).find(x => x.id === cat) || {}; return POUBELLE.test((c.id || "") + " " + (c.nom || "")); }
+// Invitation après CHAQUE signalement, quelle que soit la catégorie (15/12 soir, sixtine).
+function inviter() { return referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
-const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">♻️</span> <b>Vous passez souvent par ici ?</b></p>
-  <p>Devenez <b>référent de votre quartier</b> : une photo des poubelles de temps en temps, et la ${esc(nomMeteo())} est plus juste pour tout le monde. Vos signalements passent en priorité.</p>
+const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
+  <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>
   ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
