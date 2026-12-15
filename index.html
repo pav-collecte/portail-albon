@@ -227,6 +227,12 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .sg-compte.urgent { animation: none; } }
 .tuile.signaler .pastille { background: rgba(255,255,255,.18); color: #fff; } .tuile.signaler .tuile-txt { font-size: 17px; }
 .tuile.signaler small { display: block; font-size: 13px; font-weight: 400; opacity: .92; }
+.tuile.signaler { position: relative; }
+.tuile.signaler.notif::after { content: ""; position: absolute; top: 10px; right: 12px; width: 14px; height: 14px; border-radius: 50%; background: #DC2626; box-shadow: 0 0 0 3px #fff; animation: sg-pouls 1.6s ease-in-out infinite; }
+@keyframes sg-pouls { 50% { transform: scale(1.25); } }
+.sg-cloche { display: inline-block; background: #DC2626; color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; text-decoration: none; }
+.sg-nouveau { box-shadow: 0 0 0 2px #DC2626; }
+.sg-bravo { background: #ECFDF3; border-radius: 14px; padding: 12px; margin-bottom: 10px; display: grid; gap: 8px; }
 .mes-sig { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; grid-column: 1 / -1; justify-self: start; min-height: 36px; padding: 0 4px; cursor: pointer; }
 #fen-signal, #fen-signalements { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); }
 /* Clavier ouvert (15/12, Android : on ne pouvait plus descendre jusqu'à « Envoyer ») : les fenêtres suivent la partie visible

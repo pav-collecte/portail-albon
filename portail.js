@@ -113,12 +113,20 @@ function brancherSignaler(conf, ouvrir) {
   t.onclick = e => { e.preventDefault(); signaler.photo(conf, mes); };
   const mes = () => {
     let b = document.getElementById("mes-sig"); const n = signaler.mesSignalements(conf).length, br = signaler.brouillon();
-    if (!n && !br) { if (b) b.remove(); return; }
+    const nn = signaler.nbNotifs(conf);   // 🔔 : la mairie a avancé, ou a répondu à la demande de référent
+    t.classList.toggle("notif", nn > 0);
+    if (!n && !br && !nn) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "mes-sig"; b.className = "mes-sig"; t.after(b); }
     b.onclick = () => signaler.brouillon() ? signaler.photo(conf, mes) : signaler.ouvrirMes(conf, mes);
     b.textContent = br ? "📷 Une photo attend d'être envoyée" : "Mes signalements (" + n + ")";
+    if (nn && !br) { const c = document.createElement("span"); c.className = "sg-cloche"; c.textContent = "🔔 " + nn; b.append(" ", c); }
   };
   mes();
+  const verifier = () => signaler.verifier(conf).then(mes).catch(() => {});
+  verifier();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifier(); });
+  // Accès de référent arrivé tout seul : « Mes outils » s'ouvre sans rechargement.
+  addEventListener("pav-code", () => equipe.afficher(document.getElementById("outils"), document.getElementById("porte")));
   signaler.preparer(conf).then(mes).catch(() => {});
   signaler.vider(conf).then(mes).catch(() => {});
   addEventListener("online", () => signaler.vider(conf).then(mes).catch(() => {}));

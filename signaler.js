@@ -356,18 +356,10 @@ async function envoyer(s) {
   ZONE.innerHTML = `<div class="sg-merci"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
     <h3>Merci, c'est envoyé</h3>
     <p>${r.compteur > 1 ? `Ce problème avait déjà été signalé : votre envoi <b>renforce l'alerte</b> (${r.compteur} habitants).` : `Signalement <b>n° ${esc(r.id)}</b> transmis à la mairie.`}</p>
-    <form class="sg-prevenir" data-prevenir><label class="petit">Être prévenu par e-mail quand c'est réglé (facultatif)<input type="email" name="email" autocomplete="email" placeholder="vous@exemple.fr" value="${esc(emailGarde())}"></label><button type="submit" class="second">Me prévenir</button><span class="petit" data-pmsg></span></form>
+    <p class="petit al-aide">🔔 Pas besoin d'e-mail : une pastille sur « Mes signalements » vous prévient quand la mairie avance.</p>
     ${inviter(s.categorie) ? blocInvitation() : ""}
     ${boutonsFin(cleL)}</div>`;
   brancherInvitation({ lat: POS && POS.lat, lon: POS && POS.lon, adresse: s.adresse || corps.lieu, signalement: r.id });
-  const f = ZONE.querySelector("[data-prevenir]");
-  f.onsubmit = async e => {
-    e.preventDefault(); const em = f.email.value.trim(), msg = f.querySelector("[data-pmsg]");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { msg.textContent = "Adresse e-mail incomplète."; return; }
-    msg.textContent = "…";
-    try { await appelSignal("signalement_prevenir", { appareil: m.appareil, id: r.id, email: em }); garderEmail(em); f.innerHTML = `<p class="petit">C'est noté : un e-mail vous préviendra, avec un lien vers l'appli. Votre adresse est effacée avec le signalement.</p>`; }
-    catch (x) { msg.textContent = x.message; }
-  };
   brancherFin();
 }
 const boutonsFin = (cle, lib) => `<div class="sg-fin"><button type="button" class="second" data-mes>Mes signalements</button><button type="button" class="al-publier" data-ok>Terminé</button></div>`
@@ -405,10 +397,6 @@ function confirmerAnnulation(bouton, zoneMsg, fini) {
  * Point d'accroche : juste après un signalement de point de tri ou de dépôt (poubelles), l'habitant est invité à devenir référent.
  * Un référent prend de temps en temps une photo des points de tri (elle alimente la météo des points de tri et le podium),
  * suit les signalements de son quartier et ses envois passent en priorité. La mairie accepte ou refuse dans son appli. */
-/* E-mail déjà donné sur ce téléphone (« Me prévenir » ou demande de référent) : proposé tout rempli, pour ne pas le retaper (15/12). */
-const cleEmail = () => "pav-signal-email-" + ((CONF.commune && CONF.commune.id) || "commune");
-const emailGarde = () => { try { return localStorage.getItem(cleEmail()) || ""; } catch { return ""; } };
-const garderEmail = em => { try { localStorage.setItem(cleEmail(), em); } catch {} };
 const cleRef = () => "pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune");
 const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune")) || ""; } catch { return ""; } };
 // Pas d'invitation si une demande est déjà partie de ce téléphone ou si la personne est déjà référent (repère posé par equipe.js).
@@ -445,10 +433,9 @@ function formReferent(lieu) {
     <ul class="sg-ref-liste"><li>📷 une photo d'un point de tri quand il passe devant : elle alimente la ${esc(nomMeteo())} (avec un podium des releveurs)${lienMeteo() ? ` <button type="button" class="lien-clair sg-lien" data-meteo>voir</button>` : ""} ;</li>
       <li>📍 il voit les signalements autour de chez lui et dit si c'est toujours là ou réglé ;</li>
       <li>⭐ ses signalements arrivent en priorité.</li></ul>
-    <p class="petit al-aide">La mairie valide votre demande et vous envoie votre accès par e-mail. Vous pouvez arrêter quand vous voulez.</p>
+    <p class="petit al-aide">La mairie valide votre demande : votre accès s'ouvre alors tout seul dans cette appli (🔔). Vous pouvez arrêter quand vous voulez.</p>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" required></label>
-    <label class="petit">Votre e-mail<input type="email" name="email" maxlength="120" autocomplete="email" placeholder="vous@exemple.fr" value="${esc(emailGarde())}" required></label>
-    <label class="sg-accord petit"><input type="checkbox" name="accord"> J'accepte que la mairie garde mon prénom et mon e-mail pour ce rôle (effacés si la demande est refusée ou si j'arrête).</label>
+    <p class="petit al-aide">Seul votre prénom est gardé par la mairie, effacé si vous arrêtez.</p>
     <p class="al-msg ko" data-rmsg hidden></p>
     <div class="sg-fin"><button type="button" class="second" data-retour>Plus tard</button><button type="submit" class="al-publier">Envoyer ma demande</button></div></form>`;
   const f = ZONE.querySelector("[data-ref-form]"), msg = f.querySelector("[data-rmsg]");
@@ -457,16 +444,14 @@ function formReferent(lieu) {
   f.querySelector("[data-retour]").onclick = () => liste();
   f.onsubmit = async e => {
     e.preventDefault(); debloquerSon();
-    const prenom = f.prenom.value.trim(), email = f.email.value.trim();
+    const prenom = f.prenom.value.trim();
     if (prenom.length < 2) { dire("Indiquez votre prénom."); f.prenom.focus(); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { dire("Adresse e-mail incomplète."); f.email.focus(); return; }
-    if (!f.accord.checked) { dire("Cochez la case pour que la mairie puisse garder votre prénom et votre e-mail."); return; }
     dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Envoi…";
     try {
-      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, email, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
-      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {} garderEmail(email);
+      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
+      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
       sonOk();
-      ZONE.innerHTML = `<div class="sg-merci"><h3>Merci ${esc(prenom)} !</h3><p>${esc(r.message || "Demande envoyée. La mairie vous répondra par e-mail.")}</p>${boutonsFin()}</div>`; brancherFin();
+      ZONE.innerHTML = `<div class="sg-merci"><h3>Merci ${esc(prenom)} !</h3><p>${esc(r.message || "Demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli.")}</p>${boutonsFin()}</div>`; brancherFin();
     } catch (x) { sonRefus(); dire(x.message || "Envoi impossible pour le moment."); bt.disabled = false; bt.textContent = "Envoyer ma demande"; }
   };
 }
@@ -474,13 +459,46 @@ function formReferent(lieu) {
 /* ── Mes signalements : gardés sur ce téléphone, état relu sur le serveur ── */
 // Terminés = plus rien à attendre de la mairie : effaçables de l'historique du téléphone (demande de sixtine du 15/12).
 const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(s.etat);
+/* ── Notifications dans l'appli (15/12, sixtine : « un symbole de notification », pas d'e-mail ni d'écran RGPD) ──
+ * À l'ouverture et au retour sur l'appli : état des signalements en cours (ceux qui ont bougé sont marqués « nouveau »)
+ * et, si une demande de référent attend, sa réponse. Acceptée → le code est gardé et « Mes outils » s'ouvre tout seul. */
+const cleCode = () => "pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune");
+export const nbNotifs = conf => { CONF = conf || CONF; const m = memoire(); return m.liste.filter(s => s.nouveau).length + (m.notif ? 1 : 0); };
+export async function verifier(conf) {
+  CONF = conf || CONF;
+  if (!actif(CONF) || CONF.signalements.demo) return nbNotifs();
+  let flag = null, connu = null; try { flag = localStorage.getItem(cleRef()); connu = localStorage.getItem(cle()); } catch {}
+  if (!connu) return 0;
+  const m = memoire();
+  const ids = m.liste.filter(s => s.id && !finis(s)).map(s => s.id);
+  if (ids.length) try {
+    const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
+    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s && x.etat && x.etat !== s.etat) { Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "" }); s.nouveau = true; } });
+  } catch {}
+  if (flag && /^\d{4}-/.test(flag)) try {   // demande envoyée (date), pas encore de réponse
+    const r = await appelSignal("referent_etat", { appareil: m.appareil });
+    if (r.etat === "accepte" && r.code) {
+      let deja = null; try { deja = localStorage.getItem(cleCode()); } catch {}
+      m.notif = "referent"; m.notifCode = deja && deja !== r.code ? r.code : "";
+      try { localStorage.setItem(cleRef(), "referent"); if (!deja) localStorage.setItem(cleCode(), r.code); } catch {}
+      if (!deja) dispatchEvent(new CustomEvent("pav-code"));
+    } else if (r.etat === "aucune") { m.notif = "refus"; try { localStorage.setItem(cleRef(), "refuse"); } catch {} }
+  } catch {}
+  garder(m); return nbNotifs();
+}
+
 export function ouvrirMes(conf, onChange) { CONF = conf || CONF; SUIVI = onChange || SUIVI; fenetre(); liste(); }
 async function liste() {
   titre("Mes signalements");
+  // Ce qui est nouveau est montré une fois, puis la pastille disparaît.
+  const m0 = memoire(), vus = new Set(m0.liste.filter(s => s.nouveau).map(s => s.cle || s.id)), notif = m0.notif, notifCode = m0.notifCode;
+  if (vus.size || notif) { m0.liste.forEach(s => delete s.nouveau); delete m0.notif; delete m0.notifCode; garder(m0); if (SUIVI) SUIVI(); }
+  const bandeau = notif === "referent" ? `<div class="sg-bravo"><b>🎉 La mairie a accepté : vous êtes référent !</b> ${notifCode ? `<button type="button" class="al-publier" data-ouvrir-ref>Ouvrir mes outils de référent</button>` : "Vos outils sont dans l'appli, sous « Mes outils »."}</div>`
+    : notif === "refus" ? `<div class="sg-bravo">La mairie ne donne pas suite à votre demande de référent pour le moment. Merci pour votre proposition !</div>` : "";
   const dessiner = note => {
     const l = memoire().liste;
-    ZONE.innerHTML = (note ? `<p class="petit al-aide">${esc(note)}</p>` : "")
-      + (l.length ? l.map(s => `<div class="sg-ligne"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : ""}</div>`
+    ZONE.innerHTML = bandeau + (note ? `<p class="petit al-aide">${esc(note)}</p>` : "")
+      + (l.length ? l.map(s => `<div class="sg-ligne${vus.has(s.cle || s.id) ? " sg-nouveau" : ""}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : ""}</div>`
         + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b><span class="petit">${esc(s.adresse || "")}${s.adresse ? " · " : ""}${esc(new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}${s.id ? " · n° " + esc(s.id) : ""}</span>`
         + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
         + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">${s.etat === "attente" ? "Supprimer (pas encore parti)" : "Annuler"}</button><span class="petit" data-amsg></span>` : "") + `</div>`
@@ -488,6 +506,8 @@ async function liste() {
         : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`)
       + (l.some(finis) ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien sg-annuler" data-effacer>Effacer l'historique (${l.filter(finis).length} terminé${l.filter(finis).length > 1 ? "s" : ""})</button></p>` : "");
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
+    const bo = ZONE.querySelector("[data-ouvrir-ref]");
+    if (bo) bo.onclick = () => { try { localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
     if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`); brancherInvitation({}); }
     const ef = ZONE.querySelector("[data-effacer]");
     if (ef) ef.onclick = () => confirmer(ef, "Effacer les signalements terminés de ce téléphone ? Ceux en cours restent.", "Oui, effacer", () => {
