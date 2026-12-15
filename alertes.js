@@ -24,10 +24,31 @@ export async function lire(conf, demo) {
     .slice(0, 5);
 }
 
-export function afficher(el, alertes) {
+/* Simple information (niveau « info ») : affichée quelques secondes puis repliée en une petite ligne qu'on peut rouvrir
+ * (15/12, sixtine). Une info déjà vue sur ce téléphone arrive repliée. Les vigilances jaune / orange / rouge restent. */
+const CLE_VUES = "pav-infos-vues", DUREE_INFO = 6000;
+const vues = () => { try { return JSON.parse(localStorage.getItem(CLE_VUES) || "[]"); } catch { return []; } };
+const cleInfo = a => String(a.id || a.titre);
+let MINUTEUR = null;
+export function afficher(el, alertes, ouvrir) {
+  clearTimeout(MINUTEUR);
   if (!alertes.length) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
-  el.innerHTML = alertes.map(a => {
+  const infos = alertes.filter(a => a.niveau === "info"), graves = alertes.filter(a => a.niveau !== "info");
+  const dejaVues = vues(), replier = infos.length && !ouvrir && infos.every(a => dejaVues.includes(cleInfo(a)));
+  el.innerHTML = cartes(graves) + (!infos.length ? "" : replier
+    ? `<button type="button" class="al-replie" data-deplier><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${NIVEAUX.info.ico}</svg><span>${infos.length > 1 ? infos.length + " informations" : esc(infos[0].titre)}</span><span aria-hidden="true">›</span></button>`
+    : `<div class="al-infos">${cartes(infos)}</div>`);
+  const d = el.querySelector("[data-deplier]");
+  if (d) d.onclick = () => afficher(el, alertes, true);
+  if (infos.length && !replier) MINUTEUR = setTimeout(() => {
+    try { localStorage.setItem(CLE_VUES, JSON.stringify([...new Set(vues().concat(infos.map(cleInfo)))].slice(-50))); } catch {}
+    const bloc = el.querySelector(".al-infos");
+    if (bloc) { bloc.classList.add("al-part"); setTimeout(() => afficher(el, alertes), 450); } else afficher(el, alertes);
+  }, DUREE_INFO);
+}
+function cartes(alertes) {
+  return alertes.map(a => {
     const n = NIVEAUX[a.niveau];
     const corps = `<svg class="al-ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${n.ico}</svg>`
       + `<span class="al-txt"><small>${n.libelle}</small><b>${esc(a.titre)}</b>${a.resume ? `<span>${esc(a.resume)}</span>` : ""}</span>`;
