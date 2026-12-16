@@ -230,6 +230,25 @@ async function choisir(fichier) {
   formulaire(BR);
 }
 
+/* Agent de la mairie (16/12, sixtine) : même tuile ; s'il est connecté avec son code, son envoi part marqué « Agent mairie »
+ * (priorité la plus haute) et des boutons « Appeler » (numéros réglés dans la console, jamais publiés) sont proposés. */
+let AGENT = null;
+async function agentConnecte() {
+  const c = codeGarde(); if (!c) { AGENT = null; return null; }
+  if (AGENT && AGENT.code === c) return AGENT;
+  try { const r = await appelSignal("agent_contacts", { code: c }); AGENT = r.agent ? { code: c, nom: r.nom, appels: r.appels || [] } : null; } catch { AGENT = null; }
+  return AGENT;
+}
+function blocAgent(el) {
+  if (!el) return;
+  agentConnecte().then(a => {
+    if (!a) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = `<p class="sg-agent-titre">🛠️ Signalement d'agent de la mairie${a.nom && a.nom !== "Mairie" ? " · " + esc(a.nom) : ""}</p><p class="petit">Il arrive en tête de la liste de l'équipe, en priorité urgente.</p>`
+      + (a.appels.length ? `<div class="sg-appels">${a.appels.map(x => `<a class="sg-appel" href="tel:${esc(x.tel)}">📞 Appeler ${esc(x.nom)}</a>`).join("")}</div>` : "");
+  });
+}
+
 function formulaire(b) {
   BR = b;
   let mot = !!b.commentaire, adr = null, demande = false, attendue = "";
@@ -245,6 +264,7 @@ function formulaire(b) {
       <div data-carte-zone hidden><div class="sg-carte petite" data-carte></div><p class="petit al-aide" data-carte-aide>Touchez la carte à l'endroit du problème.</p><button type="button" class="al-publier" data-valider-lieu hidden>Valider ce lieu</button></div>
       <label class="petit">Ou décrivez le lieu en une ligne<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…" value="${esc(b.lieu || "")}"></label>
     </div>
+    <div class="sg-agent" data-agent hidden></div>
     <h3 class="sg-q">C'est quoi le problème ?</h3>
     <div class="sg-cats invite">${cats.slice(0, TUILES_CAT).map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${dessin(c)}<span>${esc(c.nom)}</span></button>`).join("")}</div>
     ${!tuileAutre && cats.length > TUILES_CAT ? `<label class="sg-plus"><span>Autre problème :</span><select data-cat-liste><option value="">choisir dans la liste…</option>${cats.slice(TUILES_CAT).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join("")}</select></label>` : ""}
@@ -279,6 +299,7 @@ function formulaire(b) {
     } else ou.innerHTML = `<b>Recherche de la position…</b><span class="petit">Restez sur place un instant. Vous pouvez déjà choisir la catégorie.</span>`;
   };
   maj();
+  blocAgent(q("[data-agent]"));
   brancherSuppr();
   q("[data-reessayer]").onclick = () => { dire(""); POS = null; adr = null; demande = false; suivrePosition(); maj(); };
   let carteL = null, repere = null;
@@ -450,7 +471,7 @@ const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" 
 // Mode test réglé dans la console : l'invitation revient toujours (on peut redemander pendant les essais).
 const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (CONF.signalements.referents_test === true || (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })());
 // Invitation après CHAQUE signalement, quelle que soit la catégorie (15/12 soir, sixtine).
-function inviter() { return referentsOuverts(); }
+function inviter() { return !AGENT && referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
 const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>

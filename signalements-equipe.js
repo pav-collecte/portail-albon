@@ -20,10 +20,12 @@ let CODE = "", FEN = null, ZONE = null, LISTE = [], VUE = "atraiter", CARTE = nu
 
 const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000);
   return m < 60 ? "il y a " + Math.max(1, m) + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
-const ordre = (a, b) => (PRIO[b.priorite] || 1) - (PRIO[a.priorite] || 1) || (b.compteur || 1) - (a.compteur || 1) || String(b.date).localeCompare(String(a.date));
+const agent = s => s.source === "agent";
+const ordre = (a, b) => agent(b) - agent(a) || (PRIO[b.priorite] || 1) - (PRIO[a.priorite] || 1) || (b.compteur || 1) - (a.compteur || 1) || String(b.date).localeCompare(String(a.date));
 const ouverts = () => LISTE.filter(s => s.etat === "recu" || s.etat === "encours").sort(ordre);
 const clos = () => LISTE.filter(s => !(s.etat === "recu" || s.etat === "encours")).sort((a, b) => String(b.maj || b.date).localeCompare(String(a.maj || a.date)));
-const badge = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Urgent · ${s.compteur} habitants</span>` : s.priorite === "haute" ? `<span class="sg-prio haute">Priorité haute · ${s.compteur} habitant${s.compteur > 1 ? "s" : ""}</span>` : (s.compteur > 1 ? `<span class="sg-prio">×${s.compteur}</span>` : "");
+const badge = s => agent(s) ? `<span class="sg-prio agent">🛠️ Agent mairie · urgent</span>${s.compteur > 1 ? ` <span class="sg-prio">×${s.compteur}</span>` : ""}` : badge0(s);
+const badge0 = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Urgent · ${s.compteur} habitants</span>` : s.priorite === "haute" ? `<span class="sg-prio haute">Priorité haute · ${s.compteur} habitant${s.compteur > 1 ? "s" : ""}</span>` : (s.compteur > 1 ? `<span class="sg-prio">×${s.compteur}</span>` : "");
 
 export function ouvrir(code, id) {
   CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");

@@ -105,6 +105,7 @@ export async function repondreSignal(b) {
   }
   if (b.action === "referent_demande") return { ok: true, message: "Démonstration : demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli." };
   if (b.action === "referent_etat") return { ok: true, etat: "aucune" };
+  if (b.action === "agent_contacts") { const p = PERSONNES[String(b.code || "").trim().toUpperCase()]; return p && !p.droits.includes("referent") ? { ok: true, agent: true, nom: p.nom, appels: [{ nom: "le maire", tel: "0600000000" }, { nom: "le responsable technique", tel: "0611111111" }] } : { ok: false, message: "Code inconnu." }; }
   if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, lien: x && b.decision === "accepter" ? "https://appli.exemple.fr/#code=" + x.code : "", nom: x && x.nom, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }
   const equipe = ["signalements_liste", "signalement_photo", "signalement_maj"];
   if (equipe.includes(b.action)) {
@@ -121,7 +122,8 @@ export async function repondreSignal(b) {
     const proche = SIG.find(s => s.categorie === b.categorie && ["recu", "encours"].includes(s.etat) && b.lat && Math.hypot((s.lat - b.lat) * 111000, (s.lon - b.lon) * 78000) < 50);
     if (proche) { proche.compteur++; proche.priorite = proche.compteur >= 5 ? "urgente" : proche.compteur >= 3 ? "haute" : "normale"; return { ok: true, id: proche.id, compteur: proche.compteur }; }
     const id = String(NUM++).padStart(4, "0");
-    SIG.unshift({ id, date: new Date().toISOString(), categorie: b.categorie, nom: b.categorie, lat: b.lat, lon: b.lon, precision: b.precision, adresse: b.lieu || "", commentaire: b.commentaire, etat: "recu", compteur: 1, priorite: "normale", vignette: b.vignette });
+    const ag = PERSONNES[String(b.code || "").toUpperCase()]; const estAg = ag && !ag.droits.includes("referent");
+    SIG.unshift({ id, source: estAg ? "agent" : "habitant", date: new Date().toISOString(), categorie: b.categorie, nom: b.categorie, lat: b.lat, lon: b.lon, precision: b.precision, adresse: b.lieu || "", commentaire: (estAg ? "🛠️ Agent mairie " + ag.nom + (b.commentaire ? " : " : "") : "") + (b.commentaire || ""), etat: "recu", compteur: 1, priorite: estAg ? "urgente" : "normale", vignette: b.vignette });
     return { ok: true, id, compteur: 1 };
   }
   if (b.action === "signalement_suivi") return { ok: true, signalements: SIG.filter(s => (b.ids || []).includes(s.id)).map(s => ({ id: s.id, etat: s.etat, message: s.message || "", transmis: s.transmis || "", compteur: s.compteur })) };

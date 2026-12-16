@@ -419,6 +419,12 @@ html.clavier #fen-messages .feuille { height: 100%; }
 .sg-motif[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
 .sg-autre-label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 15px; }
 .sg-autre-label textarea { border: 2px solid var(--brand); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 400; background: #FFFDF5; min-height: 84px; resize: vertical; }
+/* Agent de la mairie (16/12) : bandeau dans « Signaler », boutons d'appel, badge côté équipe. */
+.sg-agent { background: #EEF2FF; border: 2px solid #4F6BED; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.sg-agent p { margin: 0; } .sg-agent-titre { font-weight: 800; color: #2B3A8C; }
+.sg-appels { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-appel { background: #2E7D4F; color: #fff; text-decoration: none; font-weight: 700; border-radius: 999px; padding: 10px 14px; min-height: 44px; display: inline-flex; align-items: center; }
+.sg-prio.agent { background: #4F6BED; color: #fff; }
 .sg-compte { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #E8B000; color: #1F3A2E; font: 800 13px/22px var(--font); text-align: center; box-shadow: 0 0 0 2px #fff; }
 .sg-compte.urgent { background: #D42020; color: #fff; animation: sg-clign 1.2s ease-in-out infinite; }
 @keyframes sg-clign { 50% { transform: scale(1.18); } }
