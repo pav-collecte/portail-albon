@@ -36,6 +36,9 @@ function notes(liste, type, vol, vib) {
 const sonOk = () => notes([[880, 0, 0.28], [1318.5, 0.13, 0.28]], "sine", 0.3, 60);
 const sonAttente = () => notes([[220, 0, 0.18], [220, 0.24, 0.18], [147, 0.48, 0.55]], "square", 0.25, [250, 100, 250, 100, 400]);
 const sonRefus = () => notes([[392, 0, 0.32], [262, 0.18, 0.32]], "triangle", 0.35, [120, 80, 120]);
+/* Idées proposées sous « Autre » (toutes communes, en plus des catégories au-delà des 6 tuiles). */
+const MOTIFS = ["Stationnement gênant", "Tag, graffiti", "Mobilier urbain abîmé", "Panneau abîmé", "Fuite d'eau", "Bouche d'égout bouchée", "Déjections canines", "Animal errant", "Bruit", "Aire de jeux abîmée"];
+const norme = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const TUILES_CAT = 6;   // grandes tuiles ; les catégories suivantes sont dans la liste « Autre problème »
 export const categories = conf => {
   const l = conf && conf.signalements && Array.isArray(conf.signalements.categories) ? conf.signalements.categories.filter(c => c && /^[a-z0-9-]{1,30}$/.test(c.id) && c.nom) : [];
@@ -231,6 +234,11 @@ function formulaire(b) {
   BR = b;
   let mot = !!b.commentaire, adr = null, demande = false, attendue = "";
   const cats = categories(CONF);
+  /* « Autre » (16/12, sixtine) : la tuile n'envoie pas tout de suite ; elle ouvre des motifs proposés (catégories au-delà des
+   * 6 tuiles + idées courantes) et une zone de texte bien visible « Décrivez le problème », puis « Envoyer ». */
+  const tuileAutre = cats.slice(0, TUILES_CAT).find(c => c.id === "autre" || /^autre/i.test(c.nom));
+  const motifs = !tuileAutre ? [] : cats.slice(TUILES_CAT).map(c => ({ id: c.id, nom: c.nom }))
+    .concat(MOTIFS.filter(m => !cats.some(c => norme(c.nom) === norme(m))).map(m => ({ nom: m }))).slice(0, 14);
   ZONE.innerHTML = `<div class="sg-tete"><img class="sg-vignette" alt="Votre photo" src="${esc(b.vignette)}"><div class="sg-ou" data-ou aria-live="polite"></div></div>
     <div class="sg-lieu" data-zone-lieu hidden>
       <div class="sg-boutons-lieu"><button type="button" class="second" data-reessayer>Réessayer le GPS</button><button type="button" class="second" data-carte-btn>Placer sur la carte</button></div>
@@ -239,7 +247,13 @@ function formulaire(b) {
     </div>
     <h3 class="sg-q">C'est quoi le problème ?</h3>
     <div class="sg-cats invite">${cats.slice(0, TUILES_CAT).map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${dessin(c)}<span>${esc(c.nom)}</span></button>`).join("")}</div>
-    ${cats.length > TUILES_CAT ? `<label class="sg-plus"><span>Autre problème :</span><select data-cat-liste><option value="">choisir dans la liste…</option>${cats.slice(TUILES_CAT).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join("")}</select></label>` : ""}
+    ${!tuileAutre && cats.length > TUILES_CAT ? `<label class="sg-plus"><span>Autre problème :</span><select data-cat-liste><option value="">choisir dans la liste…</option>${cats.slice(TUILES_CAT).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join("")}</select></label>` : ""}
+    <div class="sg-autre" data-zone-autre hidden>
+      <p class="sg-autre-titre">Précisez le problème</p>
+      <div class="sg-motifs">${motifs.map(m => `<button type="button" class="sg-motif" data-motif="${esc(m.id || "")}" data-texte-motif="${esc(m.nom)}">${esc(m.nom)}</button>`).join("")}</div>
+      <label class="sg-autre-label">✏️ Décrivez le problème en quelques mots<textarea data-texte-autre rows="3" maxlength="500" placeholder="Ex. : banc cassé devant l'école, fuite d'eau sur le trottoir…"></textarea></label>
+      <button type="button" class="al-publier" data-envoyer-autre>Envoyer</button>
+    </div>
     <p class="petit al-aide" data-aide>Touchez le bon bouton : c'est envoyé.</p>
     <button type="button" class="lien-clair sg-lien" data-mot>+ Ajouter un mot (facultatif)</button>
     <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
@@ -304,7 +318,32 @@ function formulaire(b) {
     }
     await envoyer({ categorie: cat, commentaire: q("[data-texte]").value.trim(), lieu, adresse: adr ? adr.rue : "" });
   };
+  const za = q("[data-zone-autre]"), ta = q("[data-texte-autre]");
+  let motif = null;
+  const ouvrirAutre = () => {
+    za.hidden = false; q("[data-mot]").hidden = true; q("[data-zone-mot]").hidden = true; q("[data-envoyer]").hidden = true;
+    q("[data-aide]").textContent = "Touchez un motif ou écrivez le vôtre, puis « Envoyer ».";
+    ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y.dataset.cat === tuileAutre.id)));
+    za.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  za.querySelectorAll("[data-texte-motif]").forEach(b => b.onclick = () => {
+    const deja = b.getAttribute("aria-pressed") === "true";
+    za.querySelectorAll("[data-texte-motif]").forEach(y => y.setAttribute("aria-pressed", "false"));
+    motif = deja ? null : { id: b.dataset.motif, nom: b.dataset.texteMotif };
+    if (motif) b.setAttribute("aria-pressed", "true"); dire("");
+  });
+  ta.oninput = () => { BR.commentaire = ta.value; garderBrouillon(); dire(""); };
+  q("[data-envoyer-autre]").onclick = () => {
+    const t = ta.value.trim();
+    if (!motif && t.length < 3) { dire("Touchez un motif ou décrivez le problème en quelques mots."); ta.focus(); return; }
+    // Motif = catégorie de la commune → cette catégorie ; motif proposé (idée) → catégorie « Autre », motif en tête du commentaire.
+    const cat = motif && motif.id ? motif.id : tuileAutre.id;
+    q("[data-texte]").value = motif && !motif.id ? motif.nom + (t ? " : " + t : "") : t;
+    envoyerAvec(cat);
+  };
   ZONE.querySelectorAll("[data-cat]").forEach(x => { if (x.dataset.cat === choisie) x.setAttribute("aria-pressed", "true"); x.onclick = () => {
+    if (tuileAutre && x.dataset.cat === tuileAutre.id) return ouvrirAutre();
+    za.hidden = true; motif = null;
     if (!mot) return envoyerAvec(x.dataset.cat);
     choisie = x.dataset.cat; BR.categorie = choisie; garderBrouillon(); ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y === x)));
   }; });

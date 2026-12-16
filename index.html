@@ -362,6 +362,14 @@ html.clavier #fen-messages .feuille { height: 100%; }
 .sg-bilan { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--surface); border-radius: 14px; padding: 12px; border-left: 4px solid #9CA3AF; }
 .sg-bilan.et-regle { border-left-color: #2E7D4F; } .sg-bilan.et-transmis { border-left-color: #4F6BED; }
 .sg-bilan div { display: flex; flex-direction: column; gap: 2px; } .sg-bilan .petit { color: var(--muted); } .sg-bilan b { font-size: 15px; }
+/* « Autre » (16/12) : motifs proposés + zone de texte bien visible. */
+.sg-autre { background: var(--surface); border: 2px solid #E8B000; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.sg-autre-titre { margin: 0; font-weight: 800; font-size: 17px; }
+.sg-motifs { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-motif { appearance: none; border: 1.5px solid #CFD4CD; background: #fff; color: inherit; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.sg-motif[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.sg-autre-label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 15px; }
+.sg-autre-label textarea { border: 2px solid var(--brand); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 400; background: #FFFDF5; min-height: 84px; resize: vertical; }
 .sg-compte { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #E8B000; color: #1F3A2E; font: 800 13px/22px var(--font); text-align: center; box-shadow: 0 0 0 2px #fff; }
 .sg-compte.urgent { background: #D42020; color: #fff; animation: sg-clign 1.2s ease-in-out infinite; }
 @keyframes sg-clign { 50% { transform: scale(1.18); } }
