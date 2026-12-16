@@ -1,7 +1,7 @@
 /* Données de démonstration (adresse avec « demo », ou aucun serveur configuré). Rien n'est envoyé.
  * Codes : DEMO-ELU (Collecte, Agenda, Salles), DEMO-AGENT (Collecte seulement). */
 const PERSONNES = {
-  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles", "alertes", "alertes_reseaux", "signalements"] },
+  "DEMO-ELU": { nom: "Marie", role: "élue", droits: ["collecte", "agenda", "salles", "alertes", "alertes_reseaux", "signalements", "mails"], email: "marie@mairie-demo.fr" },
   "DEMO-AGENT": { nom: "Paul", role: "agent", droits: ["collecte", "signalements"] },
   "DEMO-REF": { nom: "Léa", role: "référent de quartier", droits: ["collecte", "referent"] },
 };

@@ -28,6 +28,8 @@ export const ICONES = {
   tri: I('<path d="M7.5 10.5L10.3 5.6a2 2 0 0 1 3.4 0l1.4 2.4"/><path d="M13.3 8.3l1.8-.3.4-1.9"/><path d="M17.8 11.6l2.6 4.6a2 2 0 0 1-1.7 3H16"/><path d="M17.5 17.4l-1.5 1.8 1.5 1.6"/><path d="M10.5 19.2H5.3a2 2 0 0 1-1.7-3l1.4-2.4"/><path d="M3.4 14.6l1.6-.8 1.6 1.2"/>'),
   signaler: I('<path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="4"/>'),
   fleche: I('<path d="M9 6l6 6-6 6"/>'),
+  /* Mes mails (16/12) : enveloppe. */
+  mails: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>'),
 };
 
 /* Côté habitants : visibles par tous, dans cet ordre. « accent » = tuile mise en avant (couleur du pourtour). */
@@ -71,6 +73,20 @@ export const SUIVRE = [
 ];
 /* Outils visibles pour cette personne. */
 export const outilsVisibles = (conf, droits) => OUTILS.filter(t => lienSur(conf && conf.outils && conf.outils[t.id]) && (droits || []).includes(t.id));
+
+/* « Mes mails » (16/12, demande de sixtine : plus besoin de configurer Gmail / Outlook sur chaque téléphone) :
+ * ouvre la boîte mairie de la personne, son adresse déjà remplie quand la messagerie le permet. Le portail ne voit
+ * ni mot de passe ni message. config.json → mails { hebergeur: google | microsoft | ovh | autre, webmail } (console,
+ * onglet Appli mairie) ; « {email} » dans l'adresse du webmail = adresse de la personne. */
+export function lienMails(m, email) {
+  if (!m || typeof m !== "object" || !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email || "")) return "";
+  const e = encodeURIComponent(email), w = typeof m.webmail === "string" && /^https:\/\//.test(m.webmail) ? m.webmail : "";
+  if (w) return w.split("{email}").join(e);
+  if (m.hebergeur === "google") return "https://mail.google.com/mail/u/?authuser=" + e;
+  if (m.hebergeur === "microsoft") return "https://outlook.office.com/mail/?login_hint=" + e;
+  if (m.hebergeur === "ovh") return "https://mail.ovh.net/";
+  return "";
+}
 
 /* Seuls les liens https:// (ou relatifs à la page) sont acceptés. */
 export function lienSur(u) { return typeof u === "string" && (/^https:\/\//.test(u) || /^\.\//.test(u)); }

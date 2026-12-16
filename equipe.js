@@ -2,7 +2,7 @@
  * et un bloc « Mes outils » s'ajoute (tuiles selon les droits de l'onglet Agents), avec « Mes prochaines dates »
  * (Agenda) si la commune a l'Agenda et que la personne y a droit.
  * Le code est gardé sur l'appareil (cloisonné par commune) jusqu'à « Se déconnecter ». */
-import { ICONES, outilsVisibles } from "./tuiles.js";
+import { ICONES, outilsVisibles, lienMails } from "./tuiles.js";
 import { appel, appelSignal } from "./serveur.js";
 
 /* Tuile « Alertes » (droit « alertes » renvoyé par le serveur) : ouvre l'écran de l'équipe dans le portail. */
@@ -87,14 +87,17 @@ export async function afficher(el, porte) {
   const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Photographier les poubelles" }) : t);
   // Référent seul (15/12, sixtine) : encadré « Espace référent » et placé en tête de l'écran (ses nouveaux outils d'abord).
   const refSeul = quartier && !alertes && !signal;
+  // Mes mails (16/12) : droit « mails » (module coché dans la console + adresse dans l'onglet Agents) et messagerie réglée.
+  const mails = (p.droits || []).includes("mails") ? lienMails(CONF.mails, p.email) : "";
   placer(el, refSeul);
   el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
     + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
       : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
-    + (outils.length || alertes || signal || quartier || questions ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+    + (outils.length || alertes || signal || quartier || questions || mails ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
+      + (mails ? `<a class="tuile-outil" data-mails href="${esc(mails)}" target="_blank" rel="noopener" title="${esc(p.email)}"><span class="pastille sombre">${ICONES.mails}</span><span>Mes mails</span></a>` : "")
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
       + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${CHAT_ICO}</span><span>Questions des habitants</span></button>` : "")
