@@ -94,9 +94,9 @@ export async function afficher(el, porte) {
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
-      + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Messagerie des référents</span></button>` : "")
+      + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
-        + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Messagerie</span></button>` : "") + `</div>`
+        + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
@@ -118,7 +118,7 @@ export async function afficher(el, porte) {
   const bm = el.querySelector("[data-messagerie]"), bme = el.querySelector("[data-messagerie-equipe]");
   if (bm) {
     bm.onclick = () => import("./messagerie.js").then(m => m.ouvrirReferent(code, CONF));
-    const compter = () => { const b = document.querySelector("[data-messagerie]"); if (b && !document.hidden && lire()) import("./messagerie.js").then(async m => m.pastille(b, await m.compterReferent(lire()), "Messagerie")); };
+    const compter = () => { const b = document.querySelector("[data-messagerie]"); if (b && !document.hidden && lire()) import("./messagerie.js").then(async m => m.pastille(b, await m.compterReferent(lire()), "Dialogue avec la mairie")); };
     compter();
     if (!MSG_BRANCHE) { MSG_BRANCHE = true; document.addEventListener("visibilitychange", compter); addEventListener("pav-messages", compter); }
   }
@@ -170,7 +170,7 @@ let COMPTE_BRANCHE = false, MSG_BRANCHE = false;
 async function compteSignal(bouton, code) {
   let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
   const bme = document.querySelector("[data-messagerie-equipe]");
-  if (bme) import("./messagerie.js").then(m => m.pastille(bme, r.messages || 0, "Messagerie des référents"));
+  if (bme) import("./messagerie.js").then(m => m.pastille(bme, r.messages || 0, "Dialogue avec les référents"));
   let p = bouton.querySelector(".sg-compte");
   const n = (r.nouveaux || 0) + (r.demandes || 0);   // nouveaux signalements + demandes de référent
   if (!n && !r.urgents) { if (p) p.remove(); bouton.setAttribute("aria-label", "Signalements"); return; }

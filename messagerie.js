@@ -1,7 +1,7 @@
-/* Messagerie des référents de quartier (15/12, demande de sixtine « comme un Teams ») : un fil PRIVÉ par référent
+/* Dialogue avec les référents de quartier (15/12, demande de sixtine « comme un Teams ») : un fil PRIVÉ par référent
  * avec la mairie (choix de sixtine : confidentialité). Bulles, photo ou PDF en pièce jointe, pastille des messages non lus.
- *   Référent : tuile « Messagerie » de son Espace référent → son fil avec la mairie.
- *   Équipe (droit Signalements) : tuile « Messagerie des référents » → une conversation par référent, on répond dans le fil.
+ *   Référent : tuile « Dialogue avec la mairie » de son Espace référent → son fil avec la mairie.
+ *   Équipe (droit Signalements) : tuile « Dialogue avec les référents » → une conversation par référent, on répond dans le fil.
  * Pas d'e-mail : tout passe par l'appli (le fil est relu toutes les 20 s tant qu'il est ouvert, et à chaque ouverture). */
 import { appelSignal } from "./serveur.js";
 
@@ -56,13 +56,13 @@ export function ouvrirReferent(code, conf) {
 /* ── Équipe : conversations des référents ── */
 export function ouvrirEquipe(code) {
   CODE = code; MODE = "equipe"; REF = null;
-  preparer("Messagerie des référents");
+  preparer("Dialogue avec les référents");
   conversations();
 }
 
 async function conversations() {
   clearInterval(MINUTERIE); REF = null; MSGS = [];
-  enTete("Messagerie des référents", "Un fil privé par référent"); RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
+  enTete("Dialogue avec les référents", "Un fil privé par référent"); RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
   FIL.innerHTML = `<p class="bulle attente">Lecture des conversations…</p>`;
   let r; try { r = await appelSignal("messages_conversations", { code: CODE }); } catch (e) { FIL.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const l = r.conversations || [];
