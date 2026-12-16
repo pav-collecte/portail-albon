@@ -5,6 +5,7 @@
  *      accueil { commune, appareil } → { accueil, suggestions, reponses: [{ id, question, reponse, date }], attente: [id] }
  *      question { commune, appareil, message, historique } → { id, reponse, transmettre }
  *      transmettre { commune, appareil, id } · avis { commune, appareil, id, utile } · mes_reponses (= accueil)
+ *      ecrire { commune, appareil, message } → { id, message } : « ✉️ Écrire à la mairie », message direct à l'équipe, sans le chatbot.
  *    S'il ne sait pas : « Transmettre à la mairie » ; la réponse de la mairie revient ici, avec une pastille 🔔 sur la tuile.
  *    « appareil » = identifiant au hasard gardé par le téléphone (pas de compte, pas de nom).
  * Sans chatbot réglé, la tuile ouvre simplement son lien (habitants.question). */
@@ -77,6 +78,18 @@ export function ouvrir(conf, apresVu) {
   document.addEventListener("keydown", touche);
   champ.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
 
+  /* « ✉️ Écrire à la mairie » (clé en main) : toujours visible ; un appui = la saisie part directement à l'équipe, pas au chatbot. */
+  const barre = d.querySelector("[data-ecrire]");
+  let DIRECT = false;
+  const mode = on => {
+    DIRECT = on; barre.classList.toggle("actif", on);
+    barre.innerHTML = on ? '<span>✉️ Votre message part directement à la mairie. Une personne vous répondra ici.</span><button type="button" data-annuler>Annuler</button>'
+      : '<button type="button" data-direct>✉️ Écrire à la mairie</button>';
+    champ.placeholder = on ? "Votre message à la mairie…" : "Écrivez votre question…";
+    champ.maxLength = on ? 1000 : 500;
+    const b = barre.querySelector("button"); b.onclick = () => { mode(!on); champ.focus(); };
+  };
+  barre.hidden = !cle; if (cle) mode(false);
   /* Suggestions (questions fréquentes) : un appui = la question est posée. */
   const suggestions = liste => {
     fil.querySelectorAll(".chat-sugg").forEach(x => x.remove());
@@ -142,8 +155,20 @@ export function ouvrir(conf, apresVu) {
     e.preventDefault();
     const q = champ.value.trim(); if (!q) return;
     fil.querySelectorAll(".chat-sugg").forEach(x => x.remove());
+    const btn = f.querySelector("button");
+    if (cle && DIRECT) {
+      champ.value = ""; ajouter("moi direct", esc(q)); btn.disabled = true;
+      const att = ajouter("mairie attente", '<span class="cb-points" aria-hidden="true"><i></i><i></i><i></i></span><span>Envoi à la mairie…</span>');
+      try {
+        const j = await appelChat("ecrire", { message: q.slice(0, 1000) });
+        const mem = memoire(); if (j.id && !mem.attente.includes(j.id)) mem.attente.push(j.id); garder(mem);
+        att.className = "bulle mairie"; att.innerHTML = "✓ " + esc(j.message || "Message envoyé à la mairie. La réponse arrivera ici, dans l'appli.");
+        mode(false);
+      } catch (err) { att.className = "bulle mairie"; att.innerHTML = esc(err && err.serveur ? err.message : "Le message n'est pas parti. Réessayez dans un instant."); champ.value = q; }
+      btn.disabled = false; fil.scrollTop = fil.scrollHeight; champ.focus(); return;
+    }
     champ.value = ""; ajouter("moi", esc(q));
-    const btn = f.querySelector("button"); btn.disabled = true;
+    btn.disabled = true;
     const att = ajouter("mairie attente", '<span class="cb-points" aria-hidden="true"><i></i><i></i><i></i></span><span data-att>Je cherche la réponse…</span>');
     const relance = setTimeout(() => { const t = att.querySelector("[data-att]"); if (t) t.textContent = "Je fouille le site de la mairie, encore un instant…"; }, 8000);
     try {

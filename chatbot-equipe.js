@@ -63,12 +63,12 @@ function dessiner(message) {
 
 function carte(x) {
   const fini = x.statut === "traite";
-  return `<div class="cb-carte"><div class="cb-q"><b>« ${esc(x.question)} »</b><span class="petit">${esc(quand(x.date))}${x.fois > 1 ? " · posée " + x.fois + " fois" : ""}</span></div>`
+  return `<div class="cb-carte">${x.direct ? `<span class="cb-direct">✉️ Message direct d'un habitant</span>` : ""}<div class="cb-q"><b>« ${esc(x.question)} »</b><span class="petit">${esc(quand(x.date))}${x.fois > 1 ? " · posée " + x.fois + " fois" : ""}</span></div>`
     + (x.reponse ? `<details class="cb-bot"><summary>Ce que le chatbot a répondu</summary><p>${esc(x.reponse)}</p></details>` : "")
     + (fini ? `<p class="cb-rep"><b>Réponse de la mairie${x.par ? " (" + esc(x.par) + ")" : ""} :</b> ${esc(x.reponse_mairie)}${x.ajoutee ? `<br><span class="petit">✓ Ajoutée au chatbot</span>` : ""}</p>`
       : `<form class="cb-form" data-id="${esc(x.id)}"><label class="petit" for="cb-${esc(x.id)}">Votre réponse (l'habitant la verra dans l'appli)</label>`
         + `<textarea id="cb-${esc(x.id)}" name="reponse" rows="3" maxlength="1500" required></textarea>`
-        + `<label class="cb-case"><input type="checkbox" name="ajouter" checked> Ajouter cette réponse au chatbot (pour les prochains habitants)</label>`
+        + `<label class="cb-case"><input type="checkbox" name="ajouter"${x.direct ? "" : " checked"}> Ajouter cette réponse au chatbot (pour les prochains habitants)</label>`
         + `<div class="cb-boutons"><button type="submit" class="chat-transmettre">Envoyer la réponse</button><button type="button" class="cb-ignorer" data-ignorer="${esc(x.id)}">Ignorer</button></div></form>`)
     + `</div>`;
 }
