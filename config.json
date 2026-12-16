@@ -24,9 +24,12 @@
     "salles": "https://salles.mairie-albon.fr/"
   },
   "chatbot": {
-    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/chatbot-mairie",
+    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-chatbot",
+    "cle": true,
+    "commune": "albon",
     "mentions": "https://mairie-albon.fr/?page_id=57",
-    "accueil": ""
+    "accueil": "",
+    "conservation": 6
   },
   "nouvelles": {
     "actif": true,
@@ -40,7 +43,8 @@
     "meteo",
     "question",
     "site",
-    "suivre"
+    "suivre",
+    "mails"
   ],
   "suivre": {
     "facebook": "https://www.facebook.com/profile.php?id=100071637793560",
@@ -93,5 +97,9 @@
     ],
     "referents": true,
     "referents_test": true
+  },
+  "mails": {
+    "hebergeur": "ovh",
+    "webmail": "https://mail.ovh.net/"
   }
 }
