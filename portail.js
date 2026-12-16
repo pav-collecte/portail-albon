@@ -2,6 +2,7 @@
  * Accueil (pour tous) : Dernières nouvelles + tuiles habitants + Espace équipe + Faire connaître l'appli.
  * Après le code : le même accueil + « Mes outils » (equipe.js).
  * Les applis existantes (Collecte, Agenda, Salles) ne changent pas : les tuiles les ouvrent. */
+import * as meteoMini from "./meteo-mini.js";
 import { ICONES, habitantsVisibles, lienSur, SUIVRE, moduleActif } from "./tuiles.js";
 import * as serveur from "./serveur.js";
 import * as nouvelles from "./nouvelles.js";
@@ -73,6 +74,7 @@ async function demarrer() {
     `<a class="tuile${t.accent ? " accent" : ""}${t.id === "signaler" ? " signaler" : ""}" data-id="${t.id}" href="${esc(lienTuile(t))}"${/^https:/.test(lienTuile(t)) ? ' target="_blank" rel="noopener"' : ""}>`
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}${t.sous ? `<small>${esc(t.sous)}</small>` : ""}</span></a>`).join("");
   brancherSignaler(conf, ouvrir);
+  meteoMini.afficher(conf, demo);
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
   if (ta) ta.onclick = e => { e.preventDefault(); voirActus(); };
   // Pas de bandeau « Dernières nouvelles » en tête (décision de sixtine du 13/12) : seulement la tuile Actualités, qui ouvre la liste.
@@ -119,7 +121,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-4d7de59";
+const VERSION = "pilote-5aadd46";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
