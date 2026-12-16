@@ -67,7 +67,7 @@ const SIG = [
   { id: "0139", date: ilya(20), categorie: "eclairage", nom: "Éclairage", lat: 45.2465, lon: 4.8571, precision: 9, adresse: "Place de l'Église", commentaire: "", etat: "recu", compteur: 5, priorite: "urgente", vignette: VIGN("#39424d"), email: true },
   { id: "0137", date: ilya(48), categorie: "depot", nom: "Dépôt sauvage", lat: 45.2401, lon: 4.8655, precision: 12, adresse: "Chemin des Vignes", commentaire: "Gravats", etat: "encours", compteur: 3, priorite: "haute", vignette: VIGN("#6b5e4e"), par: "Paul" },
   { id: "0130", date: ilya(200), categorie: "vegetation", nom: "Arbre, végétation", lat: 45.2490, lon: 4.8530, precision: 8, adresse: "RD 122", commentaire: "", etat: "transmis", transmis: "Département", compteur: 1, priorite: "normale", vignette: VIGN("#7a8b6a") },
-  { id: "0121", date: ilya(400), categorie: "route", nom: "Route, trottoir", lat: 45.2440, lon: 4.8610, precision: 5, adresse: "Rue du Lavoir", commentaire: "", etat: "regle", compteur: 2, priorite: "normale", vignette: VIGN("#5a6067") },
+  { id: "0121", date: ilya(400), categorie: "route", nom: "Route, trottoir", lat: 45.2440, lon: 4.8610, precision: 5, adresse: "Rue du Lavoir", commentaire: "", etat: "regle", compteur: 2, priorite: "normale", vignette: VIGN("#5a6067"), vignette_apres: VIGN("#2E7D4F"), maj: ilya(100), par: "Paul", message: "C'est réglé. Merci de nous l'avoir signalé !" },
 ];
 let NUM = 143;
 let REFS = [{ code: "ALB-K7P3QD", nom: "Jules", email: "jules@exemple.fr", date: new Date(Date.now() - 3 * 3600000).toISOString(), adresse: "Place de l'Église" }];
@@ -113,8 +113,8 @@ export async function repondreSignal(b) {
     if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length, demandes: REFS.length, messages: MSGS.slice(LU.mairie).filter(m => m.de === "referent").length }; }
     if (b.action === "signalements_liste") return { ok: true, signalements: SIG, referents: REFS };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
-    if (b.action === "signalement_photo") return { ok: true, photo: s.vignette };
-    Object.assign(s, { etat: b.etat, message: b.message, transmis: b.transmis || "", par: p.nom, maj: new Date().toISOString() });
+    if (b.action === "signalement_photo") return { ok: true, photo: b.apres ? (s.vignette_apres || "") : s.vignette };
+    Object.assign(s, { etat: b.etat, message: b.message, transmis: b.transmis || "", par: p.nom, maj: new Date().toISOString() }); if (b.vignette_apres) s.vignette_apres = b.vignette_apres;
     return { ok: true, message: "Démonstration : état changé (l'habitant serait prévenu)." };
   }
   if (b.action === "signalement_envoyer") {

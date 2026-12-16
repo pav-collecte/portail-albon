@@ -335,6 +335,17 @@ html.clavier #fen-messages .feuille { height: 100%; }
 .msg-conv.nonlu .msg-apercu, .msg-conv.nonlu b { color: #242424; font-weight: 700; }
 .msg-conv-droite { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; color: #616161; }
 .msg-nb { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #C4314B; color: #fff; font: 700 12px/20px var(--font); text-align: center; }
+/* Signalement traité (16/12) : avant / après côte à côte, bilan avec délai de traitement. */
+.sg-avant-apres { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sg-avant-apres.seule { grid-template-columns: 1fr; }
+.sg-avant-apres figure { margin: 0; position: relative; }
+.sg-avant-apres img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--line); display: block; }
+.sg-avant-apres.seule img { aspect-ratio: 16 / 10; }
+.sg-avant-apres figcaption { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.sg-avant-apres figure + figure figcaption { background: #2E7D4F; }
+.sg-bilan { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--surface); border-radius: 14px; padding: 12px; border-left: 4px solid #9CA3AF; }
+.sg-bilan.et-regle { border-left-color: #2E7D4F; } .sg-bilan.et-transmis { border-left-color: #4F6BED; }
+.sg-bilan div { display: flex; flex-direction: column; gap: 2px; } .sg-bilan .petit { color: var(--muted); } .sg-bilan b { font-size: 15px; }
 .sg-compte { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #E8B000; color: #1F3A2E; font: 800 13px/22px var(--font); text-align: center; box-shadow: 0 0 0 2px #fff; }
 .sg-compte.urgent { background: #D42020; color: #fff; animation: sg-clign 1.2s ease-in-out infinite; }
 @keyframes sg-clign { 50% { transform: scale(1.18); } }

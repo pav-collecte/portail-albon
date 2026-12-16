@@ -118,8 +118,49 @@ async function carte(c) {
 }
 
 /* ── Fiche : un appui change l'état et prévient l'habitant ── */
+/* Délai de traitement (16/12, sixtine) : du signalement à la clôture. */
+const delai = (a, b) => { const m = Math.round((new Date(b) - new Date(a)) / 60000); if (!isFinite(m) || m < 0) return "";
+  return m < 60 ? Math.max(1, m) + " min" : m < 1440 ? Math.round(m / 60) + " h" : (m / 1440 < 2 ? "1 jour" : Math.round(m / 1440) + " jours"); };
+const CLOS_ETATS = ["regle", "transmis", "refuse"];
+const date = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+
+/* Fiche d'un signalement traité (16/12, sixtine) : lecture seule. Photo avant / photo de résolution, délai de traitement,
+ * qui et le mot laissé à l'habitant. Plus de boutons d'action (ni d'appareil photo) ; « Rouvrir » discret si clos par erreur. */
+function ficheClose(s) {
+  const d = delai(s.date, s.maj), regle = s.etat === "regle";
+  ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour</button>
+    <div class="sg-avant-apres${regle && s.vignette_apres ? "" : " seule"}">
+      <figure><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"><figcaption>Signalé</figcaption></figure>
+      ${regle && s.vignette_apres ? `<figure><img data-photo-apres alt="Photo après intervention" src="${esc(s.vignette_apres)}"><figcaption>✓ Réglé</figcaption></figure>` : ""}
+    </div>
+    <div class="sg-fiche-info"><b>${esc(s.nom || s.categorie)} · n° ${esc(s.id)}</b>
+      <span class="petit">${esc(s.adresse || "Lieu non précisé")}</span>
+      ${s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : ""}</div>
+    <div class="sg-bilan et-${esc(s.etat)}">
+      <div><span class="petit">État</span><b>${esc(ETATS[s.etat] || "")}${s.transmis ? " à " + esc(s.transmis) : ""}</b></div>
+      ${d ? `<div><span class="petit">Délai de traitement</span><b>${esc(d)}</b></div>` : ""}
+      <div><span class="petit">Signalé le</span><b>${esc(date(s.date))}</b></div>
+      <div><span class="petit">Clos le</span><b>${esc(date(s.maj))}${s.par ? " · " + esc(s.par) : ""}</b></div>
+    </div>
+    ${s.message ? `<p class="sg-mot">Mot laissé à l'habitant : « ${esc(s.message)} »</p>` : ""}
+    <p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-rouvrir>Rouvrir ce signalement</button></p>
+    <p class="al-msg ko" data-erreur hidden></p>`;
+  ZONE.querySelector("[data-retour]").onclick = () => dessiner();
+  appelSignal("signalement_photo", { code: CODE, id: s.id }).then(r => { const im = ZONE.querySelector("[data-photo]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
+  if (regle && s.vignette_apres) appelSignal("signalement_photo", { code: CODE, id: s.id, apres: true }).then(r => { const im = ZONE.querySelector("[data-photo-apres]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
+  const ro = ZONE.querySelector("[data-rouvrir]"), err = ZONE.querySelector("[data-erreur]");
+  ro.onclick = async () => {
+    if (ro.dataset.sur !== "1") { ro.dataset.sur = "1"; ro.textContent = "Confirmer : remettre « Pris en charge »"; return; }
+    ro.disabled = true; ro.textContent = "Envoi…";
+    try { const r = await appelSignal("signalement_maj", { code: CODE, id: s.id, etat: "encours", message: "Nous reprenons votre signalement." }); charger(null, r.message || "Signalement rouvert."); }
+    catch (e) { err.hidden = false; err.textContent = e.message; ro.disabled = false; ro.textContent = "Rouvrir ce signalement"; }
+  };
+  ZONE.scrollTop = 0;
+}
+
 function fiche(s) {
   if (!s) return dessiner();
+  if (CLOS_ETATS.includes(s.etat)) return ficheClose(s);
   const iti = isFinite(s.lat) && s.lat ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}` : "";
   ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour</button>
     <div class="sg-fiche-photo"><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"></div>
