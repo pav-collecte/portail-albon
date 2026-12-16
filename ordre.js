@@ -67,6 +67,8 @@ function commencer(x, y) {
   const r = appui.el.getBoundingClientRect();
   GLISSE = Object.assign(appui, { gx: x - r.left, gy: y - r.top }); appui = null;
   GLISSE.el.classList.add("ordre-glisse"); document.body.classList.add("ordre-actif");
+  // Page figée pendant le glisser (sixtine : « l'écran ne doit pas bouger en parallèle »).
+  GLISSE.sy = window.scrollY; document.documentElement.style.overflow = "hidden"; document.body.style.overflow = "hidden";
   if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* refusé */ }
   suivre(x, y);
 }
@@ -83,13 +85,14 @@ function bouger(x, y) {
     const l = tuiles(GLISSE.g);
     if (l.indexOf(cible) > l.indexOf(GLISSE.el)) cible.after(GLISSE.el); else cible.before(GLISSE.el);
   }
-  if (y < 70) window.scrollBy(0, -14); else if (y > innerHeight - 70) window.scrollBy(0, 14);
+  if (window.scrollY !== GLISSE.sy) window.scrollTo(0, GLISSE.sy);
   suivre(x, y);
 }
 function finir() {
   annulerAppui(); if (!GLISSE) return;
   const { el, g, k } = GLISSE; GLISSE = null;
   el.classList.remove("ordre-glisse"); el.style.transform = ""; document.body.classList.remove("ordre-actif");
+  document.documentElement.style.overflow = ""; document.body.style.overflow = "";
   const o = tuiles(g).map(idDe);
   ecrire(k, o.join() === (g._defaut || []).join() ? null : o);
   pied(g, k, o.join() !== (g._defaut || []).join());
@@ -97,6 +100,7 @@ function finir() {
 }
 // Doigt
 document.addEventListener("touchstart", e => { if (e.touches.length === 1) debut(e.target, e.touches[0].clientX, e.touches[0].clientY); else { annulerAppui(); finir(); } }, { passive: true });
+window.addEventListener("scroll", () => { if (GLISSE && window.scrollY !== GLISSE.sy) window.scrollTo(0, GLISSE.sy); }, { passive: true });
 document.addEventListener("touchmove", e => { const t = e.touches[0]; if (!t) return; if (GLISSE && e.cancelable) e.preventDefault(); bouger(t.clientX, t.clientY); }, { passive: false });
 document.addEventListener("touchend", finir);
 document.addEventListener("touchcancel", finir);
