@@ -81,8 +81,17 @@ async function demarrer() {
 
   // Poser une question : chatbot de la mairie dans le portail (si réglé), sinon le lien de la tuile.
   const tq = document.querySelector('#tuiles a[data-id="question"]');
-  if (tq && chat.actif(conf)) { tq.removeAttribute("target"); tq.onclick = e => { e.preventDefault(); chat.ouvrir(conf); }; }
-  if (ouvrir === "question" && chat.actif(conf)) chat.ouvrir(conf);
+  // Chatbot clé en main : pastille 🔔 et bandeau quand la mairie a répondu à une question transmise (pas d'e-mail).
+  const vuChat = n => {
+    if (tq) tq.classList.toggle("notif", n > 0);
+    let ban = document.getElementById("chat-notif");
+    if (!n) { if (ban) ban.remove(); return; }
+    if (!ban) { ban = document.createElement("button"); ban.type = "button"; ban.id = "chat-notif"; ban.className = "sg-notif"; (document.getElementById("rubrique-habitants") || tq).before(ban); ban.onclick = () => chat.ouvrir(conf, vuChat); }
+    ban.innerHTML = `<span class="sg-notif-cloche" aria-hidden="true">🔔</span><span><b>La mairie a répondu à votre question</b><small>Toucher pour lire la réponse</small></span>`;
+  };
+  if (tq && chat.actif(conf)) { tq.removeAttribute("target"); tq.onclick = e => { e.preventDefault(); chat.ouvrir(conf, vuChat); }; }
+  if (ouvrir === "question" && chat.actif(conf)) chat.ouvrir(conf, vuChat);
+  else if (tq) chat.verifier(conf, vuChat);
 
   // Suivre la mairie : Facebook, Instagram, PanneauPocket de la commune (masqué si aucun lien).
   const reseaux = !moduleActif(conf, "suivre") ? [] : SUIVRE.filter(r => conf.suivre && /^https:\/\//.test(conf.suivre[r.id] || ""));
@@ -110,7 +119,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-670eced";
+const VERSION = "pilote-efc55a4";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {

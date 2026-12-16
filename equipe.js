@@ -10,6 +10,8 @@ const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 
 
 /* Tuile « Signalements » (droit « signalements ») : liste, carte et fiche des signalements des habitants. */
 const SIGNAL_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
+/* Tuile « Questions des habitants » (droit « chatbot », 16/12) : questions transmises par le chatbot clé en main. */
+const CHAT_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4M12 14.5h.01"/></svg>`;
 /* Tuile « Messagerie » (15/12) : référent ↔ mairie, un fil privé par référent (messagerie.js). */
 const MSG_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M17 9h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-1.7-1"/></svg>`;
 /* Lien des e-mails envoyés à l'équipe : ?signalement=<n°> ouvre la fiche (après le code s'il n'est pas encore donné). */
@@ -79,6 +81,7 @@ export async function afficher(el, porte) {
     if (a && a !== code) { ERREUR = "Ce code n'est pas reconnu : vous êtes revenu à votre accès précédent."; return afficher(el, porte); }
     el.hidden = true; porte.hidden = false; rubrique(false); return; }
   rubrique(true);
+  const questions = (p.droits || []).includes("chatbot") && !!(CONF.chatbot && CONF.chatbot.cle);
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
   // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
   const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Photographier les poubelles" }) : t);
@@ -90,10 +93,11 @@ export async function afficher(el, porte) {
     + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
       : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
-    + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+    + (outils.length || alertes || signal || quartier || questions ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
+      + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${CHAT_ICO}</span><span>Questions des habitants</span></button>` : "")
       + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
@@ -123,6 +127,13 @@ export async function afficher(el, porte) {
     if (!MSG_BRANCHE) { MSG_BRANCHE = true; document.addEventListener("visibilitychange", compter); addEventListener("pav-messages", compter); }
   }
   if (bme) bme.onclick = () => import("./messagerie.js").then(m => m.ouvrirEquipe(code));
+  const bqh = el.querySelector("[data-questions]");
+  if (bqh) {
+    bqh.onclick = () => import("./chatbot-equipe.js").then(m => m.ouvrir(CONF, code));
+    const relireQ = () => { const b = document.querySelector("[data-questions]"), c = lire(); if (b && !document.hidden && c) import("./chatbot-equipe.js").then(async m => poserCompte(b, await m.compter(CONF, c), "Questions des habitants")); };
+    relireQ();
+    if (!CHAT_BRANCHE) { CHAT_BRANCHE = true; document.addEventListener("visibilitychange", relireQ); addEventListener("pav-chatbot", relireQ); }
+  }
   const bs = el.querySelector("[data-signalements]");
   if (bs) {
     bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
@@ -166,7 +177,13 @@ function pastillesOutils(racine, p) {
 
 /* Pastille de la tuile « Signalements » (demande de sixtine du 15/12) : nombre de nouveaux signalements (pas encore
  * pris en charge) ; rouge vif s'il y a un urgent. Le serveur ne renvoie que des nombres (action signalements_liste + compte). */
-let COMPTE_BRANCHE = false, MSG_BRANCHE = false;
+let COMPTE_BRANCHE = false, MSG_BRANCHE = false, CHAT_BRANCHE = false;
+function poserCompte(b, n, lib) {
+  let s = b.querySelector(".sg-compte");
+  if (!n) { if (s) s.remove(); b.setAttribute("aria-label", lib); return; }
+  if (!s) { s = document.createElement("span"); s.className = "sg-compte"; b.querySelector(".pastille").appendChild(s); }
+  s.textContent = n > 99 ? "99+" : String(n); b.setAttribute("aria-label", lib + " : " + n + " à traiter");
+}
 async function compteSignal(bouton, code) {
   let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
   const bme = document.querySelector("[data-messagerie-equipe]");
