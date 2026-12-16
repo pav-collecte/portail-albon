@@ -79,11 +79,13 @@ export const outilsVisibles = (conf, droits) => OUTILS.filter(t => lienSur(conf 
  * ni mot de passe ni message. config.json → mails { hebergeur: google | microsoft | ovh | autre, webmail } (console,
  * onglet Appli mairie) ; « {email} » dans l'adresse du webmail = adresse de la personne. */
 export function lienMails(m, email) {
-  if (!m || typeof m !== "object" || !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email || "")) return "";
-  const e = encodeURIComponent(email), w = typeof m.webmail === "string" && /^https:\/\//.test(m.webmail) ? m.webmail : "";
+  if (!m || typeof m !== "object") return "";
+  // Sans adresse valide (code administrateur commun, pas d'e-mail dans l'onglet Agents) : webmail sans pré-remplissage.
+  const ok = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email || ""), e = ok ? encodeURIComponent(email) : "";
+  const w = typeof m.webmail === "string" && /^https:\/\//.test(m.webmail) ? m.webmail : "";
   if (w) return w.split("{email}").join(e);
-  if (m.hebergeur === "google") return "https://mail.google.com/mail/u/?authuser=" + e;
-  if (m.hebergeur === "microsoft") return "https://outlook.office.com/mail/?login_hint=" + e;
+  if (m.hebergeur === "google") return "https://mail.google.com/mail/" + (e ? "u/?authuser=" + e : "");
+  if (m.hebergeur === "microsoft") return "https://outlook.office.com/mail/" + (e ? "?login_hint=" + e : "");
   if (m.hebergeur === "ovh") return "https://mail.ovh.net/";
   return "";
 }

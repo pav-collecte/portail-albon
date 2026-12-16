@@ -97,7 +97,7 @@ export async function afficher(el, porte) {
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
     + (outils.length || alertes || signal || quartier || questions || mails ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
-      + (mails ? `<a class="tuile-outil" data-mails href="${esc(mails)}" target="_blank" rel="noopener" title="${esc(p.email)}"><span class="pastille sombre">${ICONES.mails}</span><span>Mes mails</span></a>` : "")
+      + (mails ? `<a class="tuile-outil" data-mails href="${esc(mails)}" target="_blank" rel="noopener" title="${esc(p.email || "Ma boîte mairie")}"><span class="pastille sombre">${ICONES.mails}</span><span>Mes mails</span></a>` : "")
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
       + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${CHAT_ICO}</span><span>Questions des habitants</span></button>` : "")
