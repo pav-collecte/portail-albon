@@ -7,7 +7,20 @@ import { appelSignal } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lienTexte = t => esc(t).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-let FEN, FIL, FORM, JOINT, TITRE, RETOUR, CODE = "", MODE = "referent", REF = null, MSGS = [], PJ = null, MINUTERIE = 0, EN_COURS = false;
+let FEN, FIL, FORM, JOINT, TITRE, RETOUR, CODE = "", MODE = "referent", REF = null, MSGS = [], PJ = null, MINUTERIE = 0, EN_COURS = false, LU = "", COMMUNE = "";
+/* Avatars façon Teams (16/12, sixtine « pas assez Teams ») : initiales sur une couleur propre à chaque personne ; la mairie = 🏛️. */
+const TEINTES = ["#6264A7", "#C4314B", "#0F7B6C", "#CA5010", "#8764B8", "#038387", "#986F0B", "#4F6BED", "#B4009E", "#2E7D4F"];
+const initiales = n => String(n || "?").trim().split(/[\s-]+/).filter(Boolean).slice(0, 2).map(x => x.charAt(0).toUpperCase()).join("") || "?";
+const teinte = n => { let h = 0; for (const c of String(n || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TEINTES[h % TEINTES.length]; };
+const avatar = (nom, mairie, petit) => mairie ? `<span class="msg-av mairie${petit ? " petit" : ""}" aria-hidden="true">🏛️</span>`
+  : `<span class="msg-av${petit ? " petit" : ""}" style="background:${teinte(nom)}" aria-hidden="true">${esc(initiales(nom))}</span>`;
+const jourDe = s => { const d = new Date(s); if (isNaN(d)) return ""; const a = new Date(); const hier = new Date(a); hier.setDate(a.getDate() - 1);
+  if (d.toDateString() === a.toDateString()) return "Aujourd'hui"; if (d.toDateString() === hier.toDateString()) return "Hier";
+  const t = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+const hm = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+const deLa = c => c ? (/^[aeiouyéèh]/i.test(c) ? " d'" : " de ") + c : "";
+const EMOJIS = ["👍", "😊", "🙏", "👏", "😂", "😮", "❤️", "✅", "⚠️", "🗑️", "🚧", "💡", "📸", "📍", "👋", "🎉"];
+function enTete(titre, sous, av) { TITRE.innerHTML = (av || "") + `<span class="msg-tete-txt"><span>${esc(titre)}</span>${sous ? `<small>${esc(sous)}</small>` : ""}</span>`; }
 
 const heure = s => { const d = new Date(s); if (isNaN(d)) return "";
   const h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -16,7 +29,7 @@ const heure = s => { const d = new Date(s); if (isNaN(d)) return "";
 function preparer(titre) {
   FEN = document.getElementById("fen-messages"); FIL = FEN.querySelector("[data-fil]"); FORM = FEN.querySelector("[data-form]");
   JOINT = FEN.querySelector("[data-joint]"); TITRE = FEN.querySelector("h2"); RETOUR = FEN.querySelector("[data-retour]");
-  TITRE.textContent = titre;
+  enTete(titre);
   const avant = document.activeElement;
   const touche = e => { if (e.key === "Escape") fermer(); };
   const fermer = () => { FEN.hidden = true; clearInterval(MINUTERIE); document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche);
@@ -31,8 +44,9 @@ function preparer(titre) {
 /* ── Référent : son fil avec la mairie ── */
 export function ouvrirReferent(code, conf) {
   CODE = code; MODE = "referent"; REF = null;
-  const c = conf && conf.commune && conf.commune.nom;
-  preparer("Messagerie avec la mairie");
+  const c = conf && conf.commune && conf.commune.nom; COMMUNE = c || "";
+  preparer("Mairie" + (c ? " d'" + c : ""));
+  enTete("Mairie" + deLa(c), "Votre fil privé avec l'équipe", avatar("", true));
   RETOUR.hidden = true; FORM.hidden = false;
   FIL.innerHTML = `<p class="bulle attente">Lecture des messages…</p>`;
   lireFil(true, c);
@@ -48,19 +62,19 @@ export function ouvrirEquipe(code) {
 
 async function conversations() {
   clearInterval(MINUTERIE); REF = null; MSGS = [];
-  TITRE.textContent = "Messagerie des référents"; RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
+  enTete("Messagerie des référents", "Un fil privé par référent"); RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
   FIL.innerHTML = `<p class="bulle attente">Lecture des conversations…</p>`;
   let r; try { r = await appelSignal("messages_conversations", { code: CODE }); } catch (e) { FIL.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const l = r.conversations || [];
   FIL.innerHTML = l.length ? `<p class="petit al-aide">Un fil privé par référent : lui seul et l'équipe de la mairie le voient.</p>` + l.map(c => `<button type="button" class="msg-conv${c.nonlus ? " nonlu" : ""}" data-ref="${esc(c.ref)}">`
-      + `<span class="msg-avatar" aria-hidden="true">${esc((c.nom || "?").charAt(0).toUpperCase())}</span>`
+      + avatar(c.nom)
       + `<span class="msg-conv-txt"><b>${esc(c.nom)}</b>${c.adresse ? `<span class="petit">${esc(c.adresse)}</span>` : ""}`
       + `<span class="msg-apercu">${c.dernier ? (c.dernier.de === "mairie" ? "Vous : " : "") + esc(c.dernier.texte) : "<i>Pas encore de message : écrivez-lui !</i>"}</span></span>`
       + `<span class="msg-conv-droite">${c.dernier ? `<span class="petit">${esc(heure(c.dernier.date))}</span>` : ""}${c.nonlus ? `<span class="msg-nb">${c.nonlus}</span>` : ""}</span></button>`).join("")
     : `<p class="petit al-aide">Aucun référent de quartier pour l'instant. Les habitants peuvent le devenir après un signalement ; vous acceptez leur demande dans l'écran Signalements.</p>`;
   FIL.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => {
     const c = l.find(x => x.ref === b.dataset.ref); REF = c;
-    TITRE.textContent = c.nom; RETOUR.hidden = false; FORM.hidden = false;
+    enTete(c.nom, "Référent de quartier" + (c.adresse ? " · " + c.adresse : ""), avatar(c.nom, false, true)); RETOUR.hidden = false; FORM.hidden = false;
     RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); };
     FIL.innerHTML = `<p class="bulle attente">Lecture des messages…</p>`;
     lireFil(true);
@@ -74,25 +88,38 @@ async function lireFil(premier, commune) {
   try { r = MODE === "referent" ? await appelSignal("messages_liste", { code: CODE }) : await appelSignal("messages_fil", { code: CODE, ref: REF.ref }); }
   catch (e) { if (premier) FIL.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const l = r.messages || [];
-  if (!premier && l.length === MSGS.length && (l[l.length - 1] || {}).id === (MSGS[MSGS.length - 1] || {}).id) return;
-  MSGS = l; dessiner(commune || r.mairie);
+  if (!premier && l.length === MSGS.length && (l[l.length - 1] || {}).id === (MSGS[MSGS.length - 1] || {}).id && (r.lu || "") === LU) return;
+  MSGS = l; LU = r.lu || ""; dessiner(commune || r.mairie);
 }
 
 const estMoi = m => (MODE === "referent") === (m.de === "referent");
-function bulle(m) {
-  const qui = estMoi(m) ? "" : MODE === "referent" ? "Mairie" + (m.auteur && m.auteur !== "Administrateur" ? " · " + m.auteur : "") : m.auteur;
+const nomDe = m => m.de === "mairie" ? (MODE === "referent" ? (m.auteur && m.auteur !== "Administrateur" ? m.auteur + " · Mairie" : "Mairie") : (m.auteur || "Mairie")) : (m.auteur || (REF && REF.nom) || "Référent");
+/* Une bulle façon Teams : les miennes à droite (teinte claire), celles des autres à gauche avec avatar, nom et heure.
+ * Messages qui se suivent (même personne, moins de 5 min) : groupés sous le même en-tête. */
+function bulle(m, suite, dernierMoi) {
+  const moi = estMoi(m);
   const pj = !m.pj ? "" : m.pj_type === "image/jpeg"
     ? `<button type="button" class="msg-photo" data-pj="${esc(m.id)}" data-type="image/jpeg" data-nom="${esc(m.pj_nom)}" aria-label="Voir la photo"><img alt="" src="${esc(m.vignette || "")}"></button>`
-    : `<button type="button" class="msg-doc" data-pj="${esc(m.id)}" data-type="${esc(m.pj_type)}" data-nom="${esc(m.pj_nom)}">📄 ${esc(m.pj_nom || "document.pdf")}</button>`;
-  return `<div class="msg-ligne ${estMoi(m) ? "moi" : "eux"}">${qui ? `<span class="msg-qui">${esc(qui)}</span>` : ""}`
-    + `<div class="bulle ${estMoi(m) ? "moi" : "mairie"}">${pj}${m.texte ? `<span class="msg-texte">${lienTexte(m.texte)}</span>` : ""}</div>`
-    + `<span class="msg-heure">${esc(heure(m.date))}${m.attente ? " · " + esc(m.attente) : ""}</span></div>`;
+    : `<button type="button" class="msg-doc" data-pj="${esc(m.id)}" data-type="${esc(m.pj_type)}" data-nom="${esc(m.pj_nom)}"><span class="msg-doc-ico" aria-hidden="true">PDF</span><span>${esc(m.pj_nom || "document.pdf")}<small>Toucher pour ouvrir</small></span></button>`;
+  const tete = suite ? "" : `<span class="msg-meta">${moi ? "" : `<b>${esc(nomDe(m))}</b>`}<span>${esc(hm(m.date))}</span></span>`;
+  const etat = dernierMoi ? `<span class="msg-vu${m.attente ? "" : LU && LU >= m.date ? " lu" : ""}">${m.attente ? esc(m.attente) : LU && LU >= m.date ? "✓✓ Vu" : "✓ Envoyé"}</span>` : "";
+  return `<div class="msg-ligne ${moi ? "moi" : "eux"}${suite ? " suite" : ""}">${moi ? "" : suite ? `<span class="msg-av vide"></span>` : avatar(nomDe(m), m.de === "mairie" && MODE === "referent")}`
+    + `<div class="msg-col">${tete}<div class="msg-bulle">${pj}${m.texte ? `<span class="msg-texte">${lienTexte(m.texte)}</span>` : ""}</div>${etat}</div></div>`;
 }
 function dessiner(commune) {
   const intro = MODE === "referent"
-    ? `<p class="petit al-aide">Posez vos questions à la mairie${commune ? " de " + esc(commune) : ""} ou envoyez une photo. Ce fil est privé : seule l'équipe de la mairie le lit.</p>`
-    : `<p class="petit al-aide">Fil privé avec ${esc(REF.nom)}${REF.adresse ? " (" + esc(REF.adresse) + ")" : ""}.</p>`;
-  FIL.innerHTML = intro + (MSGS.length ? MSGS.map(bulle).join("") : `<p class="petit al-aide">${MODE === "referent" ? "Pas encore de message. Écrivez le premier !" : "Pas encore de message."}</p>`);
+    ? `<div class="msg-accueil">${avatar("", true)}<p><b>Votre fil avec la mairie${esc(deLa(commune))}</b><br>Posez vos questions, envoyez une photo. Seule l'équipe de la mairie lit ce fil.</p></div>`
+    : `<div class="msg-accueil">${avatar(REF.nom)}<p><b>${esc(REF.nom)}</b>, référent de quartier${REF.adresse ? "<br>" + esc(REF.adresse) : ""}<br><span class="petit">Fil privé : lui seul et l'équipe de la mairie le voient.</span></p></div>`;
+  let html = intro, jour = "", prec = null;
+  const iMoi = MSGS.map(estMoi).lastIndexOf(true);
+  MSGS.forEach((m, i) => {
+    const j = jourDe(m.date);
+    if (j !== jour) { html += `<div class="msg-jour"><span>${esc(j)}</span></div>`; jour = j; prec = null; }
+    const suite = prec && prec.de === m.de && prec.auteur === m.auteur && new Date(m.date) - new Date(prec.date) < 300000;
+    html += bulle(m, suite, i === iMoi); prec = m;
+  });
+  if (!MSGS.length) html += `<p class="msg-vide">${MODE === "referent" ? "👋 Dites bonjour à la mairie !" : "👋 Pas encore de message : écrivez le premier."}</p>`;
+  FIL.innerHTML = html;
   FIL.querySelectorAll("[data-pj]").forEach(b => b.onclick = () => ouvrirPj(b));
   FIL.scrollTop = FIL.scrollHeight;
 }
@@ -134,13 +161,17 @@ const lireFichier = f => new Promise((ok, ko) => { const r = new FileReader(); r
 function montrerJoint() {
   if (!PJ) { JOINT.hidden = true; JOINT.innerHTML = ""; return; }
   JOINT.hidden = false;
-  JOINT.innerHTML = (PJ.vignette ? `<img alt="" src="${esc(PJ.vignette)}">` : `<span class="msg-doc-ico">📄</span>`) + `<span>${esc(PJ.nom)}</span><button type="button" data-oter aria-label="Retirer la pièce jointe">×</button>`;
+  JOINT.innerHTML = (PJ.vignette ? `<img alt="" src="${esc(PJ.vignette)}">` : `<span class="msg-doc-ico">PDF</span>`) + `<span>${esc(PJ.nom)}</span><button type="button" data-oter aria-label="Retirer la pièce jointe">×</button>`;
   JOINT.querySelector("[data-oter]").onclick = () => { PJ = null; montrerJoint(); };
 }
 
 function brancherSaisie() {
   const champ = FORM.querySelector("textarea"), fichier = FORM.querySelector("[data-pj-choisir]"), envoyer = FORM.querySelector("[type=submit]");
   PJ = null; montrerJoint(); champ.value = "";
+  const be = FORM.querySelector("[data-emoji]"), pe = FEN.querySelector("[data-emojis]");
+  pe.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join(""); pe.hidden = true;
+  be.onclick = () => { pe.hidden = !pe.hidden; };
+  pe.querySelectorAll("button").forEach(b => b.onclick = () => { const a = champ.selectionStart ?? champ.value.length; champ.value = champ.value.slice(0, a) + b.textContent + champ.value.slice(champ.selectionEnd ?? a); pe.hidden = true; champ.focus(); });
   champ.oninput = () => { champ.style.height = "auto"; champ.style.height = Math.min(120, champ.scrollHeight) + "px"; };
   champ.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); FORM.requestSubmit(); } };
   fichier.onchange = async () => {
@@ -160,15 +191,15 @@ function brancherSaisie() {
     const texte = champ.value.trim(); if (!texte && !PJ) return;
     const joint = PJ, provisoire = { id: "…", date: new Date().toISOString(), de: MODE === "referent" ? "referent" : "mairie", texte, pj: !!joint,
       pj_type: joint && joint.vignette ? "image/jpeg" : "application/pdf", pj_nom: joint && joint.nom, vignette: joint && joint.vignette, attente: "envoi…" };
-    MSGS = MSGS.concat(provisoire); dessiner(); envoyer.disabled = true; EN_COURS = true;
+    MSGS = MSGS.concat(provisoire); dessiner(COMMUNE); envoyer.disabled = true; EN_COURS = true; FEN.querySelector("[data-emojis]").hidden = true;
     champ.value = ""; champ.style.height = ""; PJ = null; montrerJoint();
     const corps = Object.assign({ code: CODE, texte }, MODE === "equipe" ? { ref: REF.ref } : {}, joint ? { pj: joint.pj, pj_nom: joint.nom, vignette: joint.vignette } : {});
-    const maj = p => { provisoire.attente = "envoi… " + Math.round(p * 100) + " %"; const h = FIL.querySelectorAll(".msg-heure"); if (h.length) h[h.length - 1].textContent = heure(provisoire.date) + " · " + provisoire.attente; };
+    const maj = p => { provisoire.attente = "envoi… " + Math.round(p * 100) + " %"; const t = FIL.querySelectorAll(".msg-vu"); if (t.length) t[t.length - 1].textContent = provisoire.attente; };
     try {
       const r = await appelSignal(MODE === "referent" ? "message_envoyer" : "message_repondre", corps, joint ? maj : undefined);
-      MSGS = MSGS.filter(m => m !== provisoire).concat(r.message || []); dessiner();
+      MSGS = MSGS.filter(m => m !== provisoire).concat(r.message || []); dessiner(COMMUNE);
     } catch (er) {
-      MSGS = MSGS.filter(m => m !== provisoire); dessiner(); champ.value = texte; PJ = joint; montrerJoint(); alerteDouce(er.message);
+      MSGS = MSGS.filter(m => m !== provisoire); dessiner(COMMUNE); champ.value = texte; PJ = joint; montrerJoint(); alerteDouce(er.message);
     }
     envoyer.disabled = false; EN_COURS = false;
   };

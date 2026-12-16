@@ -86,14 +86,14 @@ export async function repondreSignal(b) {
       MSGS.push(m); return { ok: true, message: m }; };
     if (b.action === "message_pj") { const m = MSGS.find(x => x.id === b.id); return m && m._pj ? { ok: true, photo: m._pj } : { ok: false, message: "Pièce jointe introuvable." }; }
     if (ref) {
-      if (b.action === "messages_liste") { const n = MSGS.slice(LU.ref).filter(m => m.de === "mairie").length; if (b.compte) return { ok: true, nonlus: n }; LU.ref = MSGS.length; return { ok: true, nom: "Léa", mairie: "Démo", messages: MSGS }; }
+      if (b.action === "messages_liste") { const n = MSGS.slice(LU.ref).filter(m => m.de === "mairie").length; if (b.compte) return { ok: true, nonlus: n }; LU.ref = MSGS.length; return { ok: true, nom: "Léa", mairie: "Démo", lu: LU.mairie >= MSGS.length ? new Date().toISOString() : "", messages: MSGS }; }
       if (b.action === "message_envoyer") { const r = nouveau("referent"); LU.ref = MSGS.length; setTimeout(() => { MSGS.push({ id: "M" + String(MSGS.length + 1).padStart(5, "0"), date: new Date().toISOString(), de: "mairie", auteur: "Paul", texte: "Démonstration : bien reçu, merci !", pj: false }); }, 3000); return r; }
       return { ok: false, message: "Action réservée à l'équipe." };
     }
     const nl = MSGS.slice(LU.mairie).filter(m => m.de === "referent").length;
     if (b.action === "messages_conversations") { const d = MSGS[MSGS.length - 1]; return { ok: true, conversations: [{ ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", nonlus: nl, dernier: d ? { date: d.date, de: d.de, texte: d.texte || "📎 " + d.pj_nom } : null }, { ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", nonlus: 0, dernier: null }] }; }
     if (b.ref === "DEMO-REF2") return b.action === "messages_fil" ? { ok: true, ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", messages: [] } : { ok: false, message: "Démonstration : fil vide." };
-    if (b.action === "messages_fil") { LU.mairie = MSGS.length; return { ok: true, ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", messages: MSGS }; }
+    if (b.action === "messages_fil") { LU.mairie = MSGS.length; return { ok: true, ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", lu: new Date().toISOString(), messages: MSGS }; }
     if (b.action === "message_repondre") { const r = nouveau("mairie"); LU.mairie = MSGS.length; return r; }
   }
   if (b.action === "referent_liste" || b.action === "referent_confirmer") {
