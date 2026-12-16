@@ -85,3 +85,26 @@ export function ouvrirListe(articles, site, avenir, onglet) {
   d.hidden = false; document.documentElement.classList.add("modal-ouverte"); zone.scrollTop = 0;
   d.querySelector("[data-fermer]").focus();
 }
+
+/* Mini actualité sur la tuile « Actualités » (demande de sixtine du 16/12 : « en mettre une dans le bouton » et « susciter l'envie ») :
+ * la photo du dernier article en vignette ronde, son titre et sa date ; pastille « Nouveau » qui pulse tant que la liste n'a pas été
+ * ouverte depuis sa parution (date gardée sur l'appareil). Sans article : la tuile reste comme avant. */
+const VU = "pav-portail-actus-vu";
+export function miniTuile(tuile, articles) {
+  const a = articles && articles[0];
+  if (!tuile || !a) return;
+  tuile.classList.add("tuile-actu");
+  const vu = localStorage.getItem(VU) || "", neuf = a.date && String(a.date) > vu;
+  if (a.image && lienSur(a.image)) {
+    const img = document.createElement("img"); img.className = "na-vignette"; img.alt = ""; img.src = a.image;
+    img.referrerPolicy = "no-referrer"; img.loading = "lazy"; img.onerror = () => img.remove();
+    tuile.appendChild(img);
+  }
+  const s = document.createElement("small"); s.className = "na-ligne";
+  s.innerHTML = (neuf ? `<span class="na-neuf">Nouveau</span> ` : "") + `<span class="na-titre">${esc(a.titre)}</span><span class="na-date">${esc(ilYA(a.date))} · <b>Lire ›</b></span>`;
+  tuile.querySelector(".tuile-txt").appendChild(s);
+}
+export function marquerVu(articles) {
+  const a = articles && articles[0]; if (a && a.date) localStorage.setItem(VU, String(a.date));
+  document.querySelectorAll(".na-neuf").forEach(x => x.remove());
+}

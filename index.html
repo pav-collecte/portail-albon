@@ -92,6 +92,14 @@ button.tuile-outil { border: 0; text-align: left; font-family: inherit; cursor: 
 .mm-ligne b { font-weight: 800; }
 .mm-voir { white-space: nowrap; font-weight: 700; color: var(--brand); }
 @media (prefers-reduced-motion: reduce) { .mm-badge { animation: none; } }
+/* Mini actualité sur la tuile Actualités (16/12) */
+.tuile-actu { position: relative; }
+.na-vignette { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 12px; object-fit: cover; box-shadow: 0 0 0 3px #fff, 0 2px 6px rgba(0,0,0,.18); background: var(--line); }
+.na-ligne { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.na-titre { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink); font-weight: 600; line-height: 1.25; }
+.na-date { display: block; margin-top: 2px; } .na-date b { color: var(--brand); }
+.na-neuf { display: inline-block; margin-bottom: 3px; padding: 2px 8px; border-radius: 999px; background: #DC2626; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .02em; animation: mm-pouls 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .na-neuf { animation: none; } }
 .lien-tout { appearance: none; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; font: inherit; font-size: 14px; font-weight: 700; color: var(--brand); justify-content: space-between; cursor: pointer; padding: 0; }
 #actus { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 #actus .feuille { max-width: 30rem; height: min(680px, 88%); animation: apparait .18s ease-out; }

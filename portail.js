@@ -76,7 +76,8 @@ async function demarrer() {
   brancherSignaler(conf, ouvrir);
   meteoMini.afficher(conf, demo);
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
-  if (ta) ta.onclick = e => { e.preventDefault(); voirActus(); };
+  nouvelles.miniTuile(ta, actus);
+  if (ta) ta.onclick = e => { e.preventDefault(); nouvelles.marquerVu(actus); voirActus(); };
   // Pas de bandeau « Dernières nouvelles » en tête (décision de sixtine du 13/12) : seulement la tuile Actualités, qui ouvre la liste.
   nouvelles.afficher($("#nouvelles"), [], voirActus);
   if ((ouvrir === "actualites" || ouvrir === "avenir") && actus.length + avenir.length) voirActus(ouvrir);
@@ -121,7 +122,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-5aadd46";
+const VERSION = "pilote-949baa7";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
