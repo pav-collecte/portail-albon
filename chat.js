@@ -60,8 +60,12 @@ export function ouvrir(conf, apresVu) {
   const cle = cleEnMain(conf);
   if (!SESSION) SESSION = "portail-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const ajouter = (cls, html) => { const b = document.createElement("div"); b.className = "bulle " + cls; b.innerHTML = html; fil.appendChild(b); fil.scrollTop = fil.scrollHeight; return b; };
-  const defaut = "Bonjour ! Posez votre question sur la commune : horaires, démarches, salles, événements, menus de la cantine… Je réponds à partir du site de la mairie.";
-  if (!fil.children.length) ajouter("mairie", esc(conf.chatbot.accueil || defaut));
+  const defaut = "Posez-moi votre question sur la commune : horaires, démarches, salles, événements, menus de la cantine… Je réponds à partir du site de la mairie.";
+  const nomCommune = (conf.commune && conf.commune.nom) || "";
+  const accueil = t => '<b class="cb-salut">👋 Bonjour !</b>' + esc(String(t || "").replace(/^\s*bonjour\s*[!,.]?\s*/i, ""));
+  d.querySelector("[data-titre]").textContent = "Assistant de la mairie";
+  d.querySelector("[data-soustitre]").textContent = nomCommune ? nomCommune + " · répond en quelques secondes" : "En ligne, répond en quelques secondes";
+  if (!fil.children.length) ajouter("mairie accueil", accueil(conf.chatbot.accueil || defaut));
   const m = conf.chatbot.mentions;
   d.querySelector("[data-note]").innerHTML = "Vos questions sont conservées " + (+conf.chatbot.conservation || 6) + " mois pour améliorer les réponses. Ne donnez pas d'informations personnelles."
     + (/^https:\/\//.test(m || "") ? ` <a href="${esc(m)}" target="_blank" rel="noopener">En savoir plus</a>` : "");
@@ -95,7 +99,7 @@ export function ouvrir(conf, apresVu) {
     ACCUEILLI = true;
     appelChat("accueil").then(j => {
       const mem = memoire(), nouv = (j.reponses || []).filter(x => !mem.vus.includes(x.id));
-      if (j.accueil && fil.children.length === 1 && !conf.chatbot.accueil) fil.firstChild.innerHTML = esc(j.accueil);
+      if (j.accueil && fil.children.length === 1 && !conf.chatbot.accueil) fil.firstChild.innerHTML = accueil(j.accueil);
       if (nouv.length) reponsesMairie(nouv.reverse());
       suggestions(j.suggestions);
     }).catch(() => { ACCUEILLI = false; });
@@ -140,7 +144,8 @@ export function ouvrir(conf, apresVu) {
     fil.querySelectorAll(".chat-sugg").forEach(x => x.remove());
     champ.value = ""; ajouter("moi", esc(q));
     const btn = f.querySelector("button"); btn.disabled = true;
-    const att = ajouter("mairie attente", "Je cherche sur le site de la mairie…");
+    const att = ajouter("mairie attente", '<span class="cb-points" aria-hidden="true"><i></i><i></i><i></i></span><span data-att>Je cherche la réponse…</span>');
+    const relance = setTimeout(() => { const t = att.querySelector("[data-att]"); if (t) t.textContent = "Je fouille le site de la mairie, encore un instant…"; }, 8000);
     try {
       if (cle) {
         const j = await appelChat("question", { message: q.slice(0, 500), historique: HIST.slice(-3) });
@@ -157,7 +162,7 @@ export function ouvrir(conf, apresVu) {
       att.className = "bulle mairie";
       att.innerHTML = esc(err && err.serveur ? err.message : "Désolé, je n'arrive pas à répondre pour le moment. Réessayez dans un instant ou contactez l'accueil de la mairie.");
     }
-    btn.disabled = false; fil.scrollTop = fil.scrollHeight; champ.focus();
+    clearTimeout(relance); btn.disabled = false; fil.scrollTop = fil.scrollHeight; champ.focus();
   };
   document.documentElement.classList.add("modal-ouverte");
   d.hidden = false; champ.focus();
