@@ -12,7 +12,7 @@ const tuiles = g => Array.from(g.children).filter(x => !x.hidden);
 let GLISSE = null;
 
 const st = document.createElement("style");
-st.textContent = "#tuiles>*,.grille-outils>*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}"
+st.textContent = "#tuiles>*,.grille-outils>*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}#tuiles>* *,.grille-outils>* *{-webkit-user-drag:none}"
   + ".ordre-glisse{position:relative;z-index:50;transform-origin:center;box-shadow:0 10px 28px rgba(0,0,0,.28)!important;opacity:.95;pointer-events:none;transition:none!important}"
   + ".ordre-actif #tuiles>*:not(.ordre-glisse),.ordre-actif .grille-outils>*:not(.ordre-glisse){animation:ordre-tremble .35s ease-in-out infinite alternate}"
   + "@keyframes ordre-tremble{from{transform:rotate(-1deg)}to{transform:rotate(1deg)}}"
@@ -22,6 +22,7 @@ document.head.appendChild(st);
 
 /* Range la grille d'après l'ordre gardé (sans rien toucher si c'est déjà le bon ordre). */
 function ranger(g, k) {
+  Array.from(g.querySelectorAll("a,img,svg")).forEach(x => { if (x.getAttribute("draggable") !== "false") x.setAttribute("draggable", "false"); });
   const els = tuiles(g), ids = els.map(idDe), sig = ids.slice().sort().join("|");
   if (g._sig !== sig) { g._sig = sig; g._defaut = ids.slice(); }      // nouvel affichage : ordre d'origine
   const o = lire(k);
@@ -47,21 +48,24 @@ let attente = 0;
 new MutationObserver(() => { if (!attente) attente = requestAnimationFrame(() => { attente = 0; tout(); }); }).observe(document.body, { childList: true, subtree: true });
 tout();
 
-/* Appui long puis glisser (doigt ou souris). Bouger avant 450 ms = défilement normal de la page. */
+/* Appui long puis glisser. Doigt : événements tactiles (touchstart / touchmove / touchend), qui continuent pendant l'appui long
+ * sur Android, alors que Chrome y coupe les événements « pointer » (pointercancel : menu du lien, glisser-déposer natif).
+ * Souris : événements « pointer ». Bouger avant 450 ms = défilement normal de la page. */
 const grilleDe = el => { for (const [sel, k] of GRILLES) { const g = document.querySelector(sel); if (g && el && el.parentElement === g) return [g, k]; } return null; };
 const tuileSous = t => { let x = t && t.closest ? t.closest("#tuiles>*,.grille-outils>*") : null; return x && grilleDe(x) ? x : null; };
 let appui = null, bloquerClic = 0, tuileBloquee = null;
-document.addEventListener("pointerdown", e => {
-  if (e.button > 0 || GLISSE) return;
-  const el = tuileSous(e.target); if (!el) return;
+function debut(cible, x, y) {
+  if (GLISSE) return;
+  const el = tuileSous(cible); if (!el) return;
   const [g, k] = grilleDe(el);
-  appui = { el, g, k, x: e.clientX, y: e.clientY, id: e.pointerId, t: setTimeout(() => commencer(e.clientX, e.clientY), 450) };
-});
+  annulerAppui();
+  appui = { el, g, k, x, y, t: setTimeout(() => commencer(appui ? appui.x : x, appui ? appui.y : y), 450) };
+}
 function annulerAppui() { if (appui) { clearTimeout(appui.t); appui = null; } }
 function commencer(x, y) {
   if (!appui) return;
   const r = appui.el.getBoundingClientRect();
-  GLISSE = Object.assign(appui, { gx: x - r.left, gy: y - r.top, px: x, py: y }); appui = null;
+  GLISSE = Object.assign(appui, { gx: x - r.left, gy: y - r.top }); appui = null;
   GLISSE.el.classList.add("ordre-glisse"); document.body.classList.add("ordre-actif");
   if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* refusé */ }
   suivre(x, y);
@@ -71,18 +75,17 @@ function suivre(x, y) {
   el.style.transform = "none"; const r = el.getBoundingClientRect();
   el.style.transform = `translate(${x - GLISSE.gx - r.left}px,${y - GLISSE.gy - r.top}px) scale(1.05)`;
 }
-document.addEventListener("pointermove", e => {
-  if (appui && Math.hypot(e.clientX - appui.x, e.clientY - appui.y) > 10) annulerAppui();
+function bouger(x, y) {
+  if (appui && Math.hypot(x - appui.x, y - appui.y) > 10) annulerAppui();
   if (!GLISSE) return;
-  GLISSE.px = e.clientX; GLISSE.py = e.clientY;
-  const cible = tuileSous(document.elementFromPoint(e.clientX, e.clientY));
+  const cible = tuileSous(document.elementFromPoint(x, y));
   if (cible && cible !== GLISSE.el && cible.parentElement === GLISSE.g) {
     const l = tuiles(GLISSE.g);
     if (l.indexOf(cible) > l.indexOf(GLISSE.el)) cible.after(GLISSE.el); else cible.before(GLISSE.el);
   }
-  if (e.clientY < 70) window.scrollBy(0, -14); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 14);
-  suivre(e.clientX, e.clientY);
-});
+  if (y < 70) window.scrollBy(0, -14); else if (y > innerHeight - 70) window.scrollBy(0, 14);
+  suivre(x, y);
+}
 function finir() {
   annulerAppui(); if (!GLISSE) return;
   const { el, g, k } = GLISSE; GLISSE = null;
@@ -92,10 +95,17 @@ function finir() {
   pied(g, k, o.join() !== (g._defaut || []).join());
   bloquerClic = Date.now(); tuileBloquee = el;
 }
-document.addEventListener("pointerup", finir);
-document.addEventListener("pointercancel", finir);
-// Pendant le glisser, la page ne défile pas ; après, l'appui ne vaut pas un clic. Pas de menu « ouvrir le lien » à l'appui long.
-document.addEventListener("touchmove", e => { if (GLISSE) e.preventDefault(); }, { passive: false });
-document.addEventListener("click", e => { if (Date.now() - bloquerClic < 500 && tuileBloquee && tuileBloquee.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
+// Doigt
+document.addEventListener("touchstart", e => { if (e.touches.length === 1) debut(e.target, e.touches[0].clientX, e.touches[0].clientY); else { annulerAppui(); finir(); } }, { passive: true });
+document.addEventListener("touchmove", e => { const t = e.touches[0]; if (!t) return; if (GLISSE && e.cancelable) e.preventDefault(); bouger(t.clientX, t.clientY); }, { passive: false });
+document.addEventListener("touchend", finir);
+document.addEventListener("touchcancel", finir);
+// Souris (ordinateur)
+document.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) debut(e.target, e.clientX, e.clientY); });
+document.addEventListener("pointermove", e => { if (e.pointerType === "mouse") bouger(e.clientX, e.clientY); });
+document.addEventListener("pointerup", e => { if (e.pointerType === "mouse") finir(); });
+// L'appui ne vaut pas un clic ; pas de menu « ouvrir le lien », ni de glisser-déposer natif du lien ou de l'image.
+document.addEventListener("click", e => { if (Date.now() - bloquerClic < 600 && tuileBloquee && tuileBloquee.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener("contextmenu", e => { if (tuileSous(e.target)) e.preventDefault(); });
 document.addEventListener("dragstart", e => { if (tuileSous(e.target)) e.preventDefault(); });
+document.addEventListener("selectstart", e => { if (tuileSous(e.target)) e.preventDefault(); });

@@ -1,7 +1,7 @@
 /* Service worker du portail : installation sur téléphone et ordinateur, ouverture sans réseau.
    Réseau d'abord, mais pas plus de 3 s : au-delà, la copie gardée sur l'appareil répond aussitôt.
    Les appels au serveur (n8n, autre origine) et les applis ouvertes depuis les tuiles ne passent pas ici. */
-const CACHE = "portail-v72";
+const CACHE = "portail-v73";
 const BASE = ["./", "./index.html", "./config.json", "./version.json", "./nouvelles.json", "./alertes.json", "./alertes.js", "./alertes-equipe.js", "./signaler.js", "./signalements-equipe.js", "./chatbot-equipe.js", "./portail.js", "./tuiles.js", "./nouvelles.js",
   "./equipe.js", "./serveur.js", "./partage.js", "./chat.js", "./install.js", "./mock.js", "./qr.js", "./partage-qr.js", "./ordre.js",
   "./icon-192.png", "./icon-512.png", "./favicon.png", "./apple-touch-icon.png", "./manifest.webmanifest"];
