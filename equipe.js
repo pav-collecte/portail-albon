@@ -90,7 +90,7 @@ export async function afficher(el, porte) {
     + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
       : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
-    + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+    + (outils.length || alertes || signal || quartier ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
@@ -135,6 +135,33 @@ export async function afficher(el, porte) {
   }
   if (SIGNAL_DEMANDE && signal) { const id = SIGNAL_DEMANDE; SIGNAL_DEMANDE = ""; import("./signalements-equipe.js").then(m => m.ouvrir(code, id)); }
   if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p);
+  pastillesOutils(el, p);
+  if (!OUTILS_BRANCHE) {   // relu au retour sur l'appli (une demande ou un rendez-vous a pu arriver entre-temps)
+    OUTILS_BRANCHE = true;
+    document.addEventListener("visibilitychange", async () => {
+      const c = lire(), z = document.querySelector('[data-outil="salles"], [data-outil="agenda"]');
+      if (document.hidden || !c || !z) return;
+      try { const r = await appel("portail_dates", { code: c }); if (r && r.ok) pastillesOutils(document, r); } catch {}
+    });
+  }
+}
+
+/* Pastilles des tuiles Salles et Agenda (demande de sixtine du 16/12, comme Signalements) :
+ * Salles = demandes en ligne à valider (gestionnaires des salles) ; Agenda = mes rendez-vous du jour
+ * (ceux où j'interviens, pas encore finis). */
+let OUTILS_BRANCHE = false;
+function pastillesOutils(racine, p) {
+  const poser = (sel, n, lib) => {
+    const b = racine.querySelector(sel); if (!b) return;
+    let s = b.querySelector(".sg-compte");
+    if (!n) { if (s) s.remove(); b.removeAttribute("aria-label"); return; }
+    if (!s) { s = document.createElement("span"); s.className = "sg-compte"; b.querySelector(".pastille").appendChild(s); }
+    s.textContent = n > 99 ? "99+" : String(n); b.setAttribute("aria-label", lib);
+  };
+  const nd = +p.salles_demandes || 0;
+  poser('[data-outil="salles"]', nd, "Gestion des salles : " + nd + " demande" + (nd > 1 ? "s" : "") + " à valider");
+  const na = +p.agenda_jour || 0;
+  poser('[data-outil="agenda"]', na, "Agenda : " + na + " rendez-vous pour vous aujourd'hui");
 }
 
 /* Pastille de la tuile « Signalements » (demande de sixtine du 15/12) : nombre de nouveaux signalements (pas encore
