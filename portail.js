@@ -92,6 +92,16 @@ async function demarrer() {
     if (!ban) { ban = document.createElement("button"); ban.type = "button"; ban.id = "chat-notif"; ban.className = "sg-notif"; (document.getElementById("rubrique-habitants") || tq).before(ban); ban.onclick = () => chat.ouvrir(conf, vuChat); }
     ban.innerHTML = `<span class="sg-notif-cloche" aria-hidden="true">🔔</span><span><b>La mairie a répondu à votre question</b><small>Toucher pour lire la réponse</small></span>`;
   };
+  // Tuile vivante (16/12, sixtine : « toujours moche ») : une question d'exemple qui change toutes les 3,5 s + « Demander ».
+  if (tq) {
+    const EX = ["Horaires de la mairie ?", "Quand passe le ramassage ?", "Comment louer une salle ?", "Carte d'identité, comment faire ?", "Qui contacter pour la voirie ?"];
+    tq.classList.add("tuile-chat");
+    const l = document.createElement("small"); l.className = "ch-ligne";
+    l.innerHTML = `<span class="ch-ex">« ${EX[0]} »</span><b>Demander ›</b>`;
+    tq.querySelector(".tuile-txt").appendChild(l);
+    let i = 0; const ex = l.querySelector(".ch-ex");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(() => { if (document.hidden) return; ex.classList.add("sort"); setTimeout(() => { i = (i + 1) % EX.length; ex.textContent = "« " + EX[i] + " »"; ex.classList.remove("sort"); }, 350); }, 3500);
+  }
   if (tq && chat.actif(conf)) { tq.removeAttribute("target"); tq.onclick = e => { e.preventDefault(); chat.ouvrir(conf, vuChat); }; }
   if (ouvrir === "question" && chat.actif(conf)) chat.ouvrir(conf, vuChat);
   else if (tq) chat.verifier(conf, vuChat);
@@ -122,7 +132,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-d8db111";
+const VERSION = "pilote-39b77b0";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {

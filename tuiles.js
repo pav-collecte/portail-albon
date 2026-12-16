@@ -10,7 +10,8 @@ export const ICONES = {
   /* Météo des points de tri : le conteneur de tri (comme « Tournée Collecte ») avec un petit soleil. */
   /* Météo : même couvercle animé que le conteneur de « Mes outils » (demande de sixtine du 16/12). */
   meteo: I('<g transform="translate(-1.5 3) scale(.8)"><g class="couvercle"><path d="M3.5 7.2h17v2.3h-17z"/><path d="M10 5.6h4"/></g><path d="M5 9.5h14l-1.3 10h-11.4z"/><path d="M9 13h6"/><circle cx="8" cy="21" r="1.2"/><circle cx="16" cy="21" r="1.2"/></g><g stroke="#E8B000"><circle cx="18" cy="6" r="3" fill="#E8B000" stroke="none"/><path d="M18 .8v1.2M23.2 6H22M12.8 6H14M21.7 2.3l-.8.8M14.3 2.3l.8.8M21.7 9.7l-.8-.8" stroke-width="1.7"/></g>'),
-  question: I('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'),
+  /* Chatbot : bulle de dialogue dont les 3 points « écrivent » (animation CSS « chat-points » dans index.html, 16/12). */
+  question: I('<path d="M4 5h16v11H9l-5 4z"/><circle class="cp cp1" cx="8.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/><circle class="cp cp2" cx="12" cy="10.5" r="1.3" fill="currentColor" stroke="none"/><circle class="cp cp3" cx="15.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/>'),
   site: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
   /* Conteneur de tri : le couvercle s'ouvre et se referme doucement (animation CSS « couvercle » dans index.html). */
   collecte: I('<g class="couvercle"><path d="M3.5 7.2h17v2.3h-17z"/><path d="M10 5.6h4"/></g><path d="M5 9.5h14l-1.3 10h-11.4z"/><path d="M9 13h6"/><circle cx="8" cy="21" r="1.2"/><circle cx="16" cy="21" r="1.2"/>'),
