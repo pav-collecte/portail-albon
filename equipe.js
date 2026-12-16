@@ -96,7 +96,7 @@ export async function afficher(el, porte) {
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
       + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
-        + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Messagerie</span></button>` : "") + `</div>`
+        + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
   el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
@@ -118,7 +118,7 @@ export async function afficher(el, porte) {
   const bm = el.querySelector("[data-messagerie]"), bme = el.querySelector("[data-messagerie-equipe]");
   if (bm) {
     bm.onclick = () => import("./messagerie.js").then(m => m.ouvrirReferent(code, CONF));
-    const compter = () => { const b = document.querySelector("[data-messagerie]"); if (b && !document.hidden && lire()) import("./messagerie.js").then(async m => m.pastille(b, await m.compterReferent(lire()), "Messagerie")); };
+    const compter = () => { const b = document.querySelector("[data-messagerie]"); if (b && !document.hidden && lire()) import("./messagerie.js").then(async m => m.pastille(b, await m.compterReferent(lire()), "Dialogue avec la mairie")); };
     compter();
     if (!MSG_BRANCHE) { MSG_BRANCHE = true; document.addEventListener("visibilitychange", compter); addEventListener("pav-messages", compter); }
   }

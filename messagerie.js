@@ -1,6 +1,6 @@
 /* Dialogue avec les référents de quartier (15/12, demande de sixtine « comme un Teams ») : un fil PRIVÉ par référent
  * avec la mairie (choix de sixtine : confidentialité). Bulles, photo ou PDF en pièce jointe, pastille des messages non lus.
- *   Référent : tuile « Messagerie » de son Espace référent → son fil avec la mairie.
+ *   Référent : tuile « Dialogue avec la mairie » de son Espace référent → son fil avec la mairie.
  *   Équipe (droit Signalements) : tuile « Dialogue avec les référents » → une conversation par référent, on répond dans le fil.
  * Pas d'e-mail : tout passe par l'appli (le fil est relu toutes les 20 s tant qu'il est ouvert, et à chaque ouverture). */
 import { appelSignal } from "./serveur.js";
