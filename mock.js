@@ -128,6 +128,12 @@ export async function repondreSignal(b) {
   }
   if (b.action === "signalement_suivi") return { ok: true, signalements: SIG.filter(s => (b.ids || []).includes(s.id)).map(s => ({ id: s.id, etat: s.etat, message: s.message || "", transmis: s.transmis || "", compteur: s.compteur })) };
   if (b.action === "signalement_prevenir") return { ok: true };
+  if (b.action === "agent_traiter") {
+    const ag = PERSONNES[String(b.code || "").toUpperCase()]; if (!ag || ag.droits.includes("referent")) return { ok: false, message: "Réservé aux agents de la mairie." };
+    const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
+    Object.assign(s, { etat: b.etat, par: ag.nom, maj: new Date().toISOString(), message: b.etat === "regle" ? "Réglé par un agent de la mairie." : "Un agent de la mairie s'en occupe.", vignette_apres: b.vignette_apres || "" });
+    return { ok: true, etat: b.etat, message: b.etat === "regle" ? "Noté : réglé. Merci !" : "Noté : vous vous en occupez." };
+  }
   if (b.action === "signalement_annuler") {
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (s.etat !== "recu") return { ok: false, message: "La mairie s'en occupe déjà : il ne peut plus être annulé." };

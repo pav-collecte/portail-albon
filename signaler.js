@@ -249,6 +249,37 @@ function blocAgent(el) {
   });
 }
 
+/* ── Agent qui règle lui-même ce qu'il signale (17/12, demande de sixtine) : depuis le même signalement,
+ * « Je m'en occupe » (pris en charge) puis « C'est réglé » avec la photo après (l'appareil photo s'ouvre aussitôt).
+ * Le serveur vérifie que le code est celui d'un agent et que l'envoi vient de ce téléphone. ── */
+const blocTraiter = (cleL, etat) => `<div class="sg-traiter" data-traiter="${esc(cleL)}"><p class="sg-agent-titre">🛠️ Vous pouvez le régler vous-même ?</p><div class="sg-traiter-btns">`
+  + (etat === "recu" ? `<button type="button" class="second" data-t-encours>🙋 Je m'en occupe</button>` : "")
+  + `<button type="button" class="al-publier" data-t-regle>✅ C'est réglé (photo après)</button></div>`
+  + `<button type="button" class="lien-clair sg-lien" data-t-sans>Réglé, sans photo</button><p class="petit" data-t-msg></p><input type="file" accept="image/*" capture="environment" hidden data-t-photo></div>`;
+function brancherTraiter(apres) {
+  ZONE.querySelectorAll("[data-traiter]").forEach(z => {
+    const msg = z.querySelector("[data-t-msg]"), inp = z.querySelector("[data-t-photo]");
+    const go = async (etat, fichier) => {
+      const m = memoire(), s = m.liste.find(x => x.cle === z.dataset.traiter); if (!s || !s.id) return;
+      z.querySelectorAll("button").forEach(b => b.disabled = true); msg.textContent = etat === "regle" ? "Envoi de la photo après…" : "…";
+      try {
+        const a = await agentConnecte(); if (!a) throw new Error("Votre code d'agent n'est plus reconnu sur ce téléphone.");
+        const corps = { appareil: m.appareil, code: a.code, id: s.id, etat };
+        if (fichier) { corps.photo_apres = await reduire(fichier, 1600, .8); corps.vignette_apres = await reduire(fichier, 320, .6); }
+        const r = await appelSignal("agent_traiter", corps);
+        Object.assign(s, { etat, message: etat === "regle" ? "Réglé par un agent de la mairie." : "Un agent de la mairie s'en occupe.", vignette_apres: corps.vignette_apres || s.vignette_apres || "" }); garder(m);
+        sonOk(); msg.textContent = r.message || "Noté."; if (SUIVI) SUIVI();
+        setTimeout(apres, 900);
+      } catch (e) { sonRefus(); msg.textContent = e.message; z.querySelectorAll("button").forEach(b => b.disabled = false); }
+    };
+    const enc = z.querySelector("[data-t-encours]"); if (enc) enc.onclick = () => go("encours");
+    z.querySelector("[data-t-regle]").onclick = () => { inp.value = ""; inp.click(); };
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) go("regle", f); };
+    const sans = z.querySelector("[data-t-sans]");
+    sans.onclick = () => confirmer(sans, "Marquer comme réglé sans photo après ?", "Oui, c'est réglé", () => go("regle"));
+  });
+}
+
 function formulaire(b) {
   BR = b;
   let mot = !!b.commentaire, adr = null, demande = false, attendue = "";
@@ -418,14 +449,17 @@ async function envoyer(s) {
   }
   await oublierBrouillon(); finGps(); sonOk();
   const cleL = "l" + Date.now();
-  m.liste.unshift({ cle: cleL, id: r.id, categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: new Date().toISOString(), vignette: b.vignette, etat: "recu", compteur: r.compteur || 1 });
+  const parAgent = !!(AGENT && corps.code === AGENT.code);
+  m.liste.unshift({ cle: cleL, id: r.id, categorie: s.categorie, nom, adresse: s.adresse || corps.lieu, date: new Date().toISOString(), vignette: b.vignette, etat: "recu", compteur: r.compteur || 1, agent: parAgent || undefined });
   m.liste = m.liste.slice(0, 30); garder(m);
   ZONE.innerHTML = `<div class="sg-merci"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
     <h3>Merci, c'est envoyé</h3>
     <p>${r.compteur > 1 ? `Ce problème avait déjà été signalé : votre envoi <b>renforce l'alerte</b> (${r.compteur} habitants).` : `Signalement <b>n° ${esc(r.id)}</b> transmis à la mairie.`}</p>
     <p class="petit al-aide">🔔 Pas besoin d'e-mail : une pastille sur « Mes signalements » vous prévient quand la mairie avance.</p>
+    ${parAgent && !r.deja ? blocTraiter(cleL, "recu") : ""}
     ${inviter(s.categorie) ? blocInvitation() : ""}
     ${boutonsFin(cleL)}</div>`;
+  brancherTraiter(() => liste());
   brancherInvitation({ lat: POS && POS.lat, lon: POS && POS.lon, adresse: s.adresse || corps.lieu, signalement: r.id });
   brancherFin();
 }
@@ -568,14 +602,16 @@ async function liste() {
       + (l.length ? l.map(s => `<div class="sg-ligne${vus.has(s.cle || s.id) ? " sg-nouveau" : ""}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : ""}</div>`
         + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b><span class="petit">${esc(s.adresse || "")}${s.adresse ? " · " : ""}${esc(new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}${s.id ? " · n° " + esc(s.id) : ""}</span>`
         + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
+        + (s.agent && s.id && (s.etat === "recu" || s.etat === "encours") ? blocTraiter(s.cle, s.etat) : "")
         + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">${s.etat === "attente" ? "Supprimer (pas encore parti)" : "Annuler"}</button><span class="petit" data-amsg></span>` : "") + `</div>`
         + `<span class="sg-etat et-${esc(s.etat)}">${esc(s.etat === "transmis" && s.transmis ? "Transmis : " + s.transmis : ETATS[s.etat] || "")}</span></div>`).join("")
         : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`)
       + (l.some(finis) ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien sg-annuler" data-effacer>Effacer l'historique (${l.filter(finis).length} terminé${l.filter(finis).length > 1 ? "s" : ""})</button></p>` : "");
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
+    brancherTraiter(() => dessiner(""));
     const bo = ZONE.querySelector("[data-ouvrir-ref]");
     if (bo) bo.onclick = () => { try { const av = localStorage.getItem(cleCode()); if (av && av !== notifCode) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
-    if (referentsOuverts()) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`);
+    if (referentsOuverts() && !AGENT) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`);
       const bl = ZONE.querySelector("[data-referent]"); bl.onclick = () => { const p = bl.parentElement; p.outerHTML = blocInvitation(); brancherInvitation({}); const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } }; }
     const ef = ZONE.querySelector("[data-effacer]");
     if (ef) ef.onclick = () => confirmer(ef, "Effacer les signalements terminés de ce téléphone ? Ceux en cours restent.", "Oui, effacer", () => {
