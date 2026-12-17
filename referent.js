@@ -91,10 +91,10 @@ async function meteoQuartier(el, centre, rayon) {
   } catch (e) { /* météo indisponible : la liste des signalements suffit */ }
 }
 
-function pleinEcran(u) {
-  const v = document.createElement("div"); v.className = "voile sg-meteo"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Météo de mon quartier");
-  v.innerHTML = `<div class="feuille chat"><div class="chat-tete"><h2>Météo de mon quartier</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>`
-    + `<iframe src="${esc(u)}" title="Météo de mon quartier" referrerpolicy="no-referrer"></iframe></div>`;
+export function pleinEcran(u, titre = "Météo de mon quartier") {
+  const v = document.createElement("div"); v.className = "voile sg-meteo"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", titre);
+  v.innerHTML = `<div class="feuille chat"><div class="chat-tete"><h2>${esc(titre)}</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>`
+    + `<iframe src="${esc(u)}" title="${esc(titre)}" referrerpolicy="no-referrer"></iframe></div>`;
   const fermer = () => { v.remove(); document.removeEventListener("keydown", touche, true); };
   const touche = e => { if (e.key === "Escape") { e.stopPropagation(); fermer(); } };
   v.querySelector("[data-fermer]").onclick = fermer; v.onclick = e => { if (e.target === v) fermer(); };

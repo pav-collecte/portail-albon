@@ -227,8 +227,15 @@ async function dernierPointCollecte() {
   if (!o) { if (l) l.remove(); return; }
   const site = (d.referentiel || []).find(x => x.site === o.site), t = new Date(o.ts);
   const quand = duJour(o.ts) ? hm(t) : t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  if (!l) { l = document.createElement("small"); l.className = "tuile-info"; b.querySelector(":scope > span:not(.pastille)").appendChild(l); }
-  l.innerHTML = "<b>📷 Dernier point · " + esc(quand) + "</b><i>" + esc((site && site.nom) || o.site || "") + "</i>";
+  if (!l) { l = document.createElement("span"); l.className = "tuile-info"; l.setAttribute("role", "button"); l.tabIndex = 0; b.querySelector(":scope > span:not(.pastille)").appendChild(l); }
+  const nom = (site && site.nom) || o.site || "";
+  l.innerHTML = "<b><span>📷 " + esc(quand) + "</span><u aria-hidden=\"true\">›</u></b><i>" + esc(nom) + "</i>";
+  l.setAttribute("aria-label", "Voir le dernier relevé : " + nom + ", " + quand);
+  /* Un appui sur cette pastille montre le relevé (page Météo limitée à ce point, avec sa photo) ; le reste de la tuile lance toujours la Collecte. */
+  const voir = e => { e.preventDefault(); e.stopPropagation();
+    if (!site || !isFinite(+site.lat)) return;
+    import("./referent.js").then(m => m.pleinEcran(page.split("#")[0].split("?")[0] + "?autour=" + [+site.lat, +site.lon, 40].map(x => +(+x).toFixed(6)).join(","), "Dernier relevé · " + nom)); };
+  l.onclick = voir; l.onkeydown = e => { if (e.key === "Enter" || e.key === " ") voir(e); };
 }
 
 /* Pastilles des tuiles Salles et Agenda (demande de sixtine du 16/12, comme Signalements) :
