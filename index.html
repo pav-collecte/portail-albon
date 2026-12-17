@@ -276,6 +276,16 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .rdv-bandeau { margin-bottom: 10px; align-items: center; }
 .rdv-bandeau .al-ico { font-size: 22px; margin: 0; }
 .rdv-bandeau.proche { box-shadow: 0 0 0 2px #D42020; animation: sg-clign 1.2s ease-in-out 3; }
+/* Aujourd'hui (17/12) : nouveautés du jour de l'équipe, en tête */
+.jour-bandeau { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 14px; padding: 8px 6px 4px 10px; margin-bottom: 12px; }
+.jour-t { margin: 2px 6px 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
+.jour-l { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.jour-l:first-of-type { border-top: 0; }
+.jour-ico { font-size: 20px; flex: none; }
+.jour-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.jour-txt small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.jour-txt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jour-l.urgent .jour-txt small { color: #B3261E; }
 /* Écran Alertes de l'équipe (alertes-equipe.js) */
 #fen-alertes { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); }
 #fen-alertes .feuille { max-width: 30rem; height: min(760px, 92%); animation: apparait .18s ease-out; }
@@ -537,6 +547,7 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
   <div class="demo" id="demo" hidden>Démonstration : données d'exemple. Codes DEMO-ELU, DEMO-AGENT ou DEMO-REF (référent de quartier).</div>
   <main>
     <a class="alerte niv-rouge rdv-bandeau" id="rdv-bandeau" hidden></a>
+    <section class="jour-bandeau" id="jour-bandeau" aria-label="Aujourd'hui" hidden></section>
     <section class="alertes" id="alertes" aria-label="Alertes de la commune" aria-live="polite" hidden></section>
     <section class="carte" id="nouvelles" aria-label="Dernières nouvelles" hidden></section>
     <h2 class="rubrique" id="rubrique-habitants" hidden>Pour les habitants</h2>

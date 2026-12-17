@@ -28,6 +28,31 @@ const $ = s => document.querySelector(s);
 const nomMairie = nom => nom ? "Mairie " + (/^[aeiouyhéèêâîô]/i.test(nom) ? "d'" : "de ") + nom : "Mairie";
 const couleur = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "";
 
+/* Couleurs de la commune (17/12, sixtine : « un seul réglage pour toutes les applis ») : réglées dans la console
+ * (onglet Appli mairie → 🎨), gardées avec celles de l'Agenda et des Salles ; on les lit dans le config.json de ces applis
+ * (copie gardée sur l'appareil pour les poser tout de suite). Garde-fous de lisibilité : principale foncée (texte blanc dessus),
+ * accent clair (texte foncé dessus) ; sinon les couleurs de l'appli restent. */
+const lum = c => { const n = parseInt(c.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f((n >> 8) & 255) + .0722 * f(n & 255); };
+function poserCouleurs(c1, c2) {
+  const r = document.documentElement.style;
+  if (couleur(c1) && lum(c1) < .3) r.setProperty("--brand", c1);
+  if (couleur(c2) && lum(c2) > .3) { r.setProperty("--cadre", c2); const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c2; }
+}
+async function couleursCommune(conf) {
+  const cle = "pav-portail-couleurs";
+  try { const g = JSON.parse(localStorage.getItem(cle) || "null"); if (g) poserCouleurs(g[0], g[1]); } catch {}
+  const o = conf.outils || {}, sources = [[o.agenda, "agenda"], [o.salles, "salles"]].filter(x => /^https:\/\//.test(x[0] || ""));
+  for (const [url, k] of sources) {
+    try {
+      const j = await fetch(url.replace(/\/?$/, "/") + "config.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null);
+      const a = j && j[k]; if (!a || !(couleur(a.couleur) || couleur(a.couleur_cadre))) continue;
+      poserCouleurs(a.couleur, a.couleur_cadre);
+      try { localStorage.setItem(cle, JSON.stringify([a.couleur || "", a.couleur_cadre || ""])); } catch {}
+      return;
+    } catch {}
+  }
+}
+
 async function demarrer() {
   let conf = {};
   try { conf = await fetch("config.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {}); } catch { conf = {}; }
@@ -46,6 +71,7 @@ async function demarrer() {
   const p = conf.portail || {}, nom = (conf.commune && conf.commune.nom) || "";
   if (couleur(p.couleur)) document.documentElement.style.setProperty("--brand", p.couleur);
   if (couleur(p.couleur_cadre)) document.documentElement.style.setProperty("--cadre", p.couleur_cadre);
+  couleursCommune(conf);
   const titre = p.titre || nomMairie(nom);
   document.title = titre; $("#titre").textContent = titre;
   if (p.accroche) $("#accroche").textContent = p.accroche;
@@ -132,7 +158,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-dd8fa35";
+const VERSION = "pilote-af7e62f";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {

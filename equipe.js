@@ -106,7 +106,7 @@ export async function afficher(el, porte) {
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
-  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
+  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const jb = document.getElementById("jour-bandeau"); if (jb) jb.hidden = true; const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
   // Accès référent de ce téléphone perdu (déconnexion avant le 15/12 au soir) : redemandé au serveur, gardé comme « autre ».
   if (!autre() && !quartier && !RETROUVE) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
   ERREUR = "";
@@ -137,6 +137,7 @@ export async function afficher(el, porte) {
     relireQ();
     if (!CHAT_BRANCHE) { CHAT_BRANCHE = true; document.addEventListener("visibilitychange", relireQ); addEventListener("pav-chatbot", relireQ); }
   }
+  nouveautesDuJour(code);
   const bs = el.querySelector("[data-signalements]");
   if (bs) {
     bs.onclick = () => import("./signalements-equipe.js").then(m => m.ouvrir(code));
@@ -158,6 +159,59 @@ export async function afficher(el, porte) {
       try { const r = await appel("portail_dates", { code: c }); if (r && r.ok) pastillesOutils(document, r); } catch {}
     });
   }
+}
+
+/* « Aujourd'hui » (17/12, sixtine : « dans le bandeau, le dernier signalement du jour, le dernier message du jour… ») :
+ * en tête de l'appli, sous le rendez-vous du jour, la dernière nouveauté du jour de chaque sorte, selon les droits de la personne.
+ * Un appui ouvre l'écran concerné. Rien d'aujourd'hui : le bloc reste caché. Relu au retour dans l'appli. Vaut pour toutes les communes. */
+let JOUR_BRANCHE = false;
+const duJour = d => { const x = new Date(d); return !isNaN(x) && x.toDateString() === new Date().toDateString() ? x : null; };
+const hm = x => x.getHours() + " h " + String(x.getMinutes()).padStart(2, "0");
+async function nouveautesDuJour(code) {
+  const z = document.getElementById("jour-bandeau"); if (!z) return;
+  const sig = !!document.querySelector("[data-signalements]"), msgE = !!document.querySelector("[data-messagerie-equipe]"), qh = !!document.querySelector("[data-questions]");
+  if (!sig && !msgE && !qh) { z.hidden = true; return; }
+  const lignes = [];
+  const t = [];
+  if (sig) t.push(appelSignal("signalements_liste", { code }).then(r => {
+    dernierSurTuile(r.signalements || []);
+    const s = (r.signalements || []).map(x => ({ x, d: duJour(x.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
+    if (s) lignes.push({ d: s.d, ico: "📷", lib: "Dernier signalement", txt: (s.x.nom || s.x.categorie || "Signalement") + (s.x.adresse ? " · " + s.x.adresse : ""), urgent: s.x.priorite === "urgente",
+      ouvrir: () => import("./signalements-equipe.js").then(m => m.ouvrir(code, s.x.id)) });
+  }).catch(() => {}));
+  if (msgE) t.push(appelSignal("messages_conversations", { code }).then(r => {
+    const c = (r.conversations || []).filter(x => x.dernier && x.dernier.de !== "mairie").map(x => ({ x, d: duJour(x.dernier.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
+    if (c) lignes.push({ d: c.d, ico: "💬", lib: "Dernier message", txt: (c.x.nom || "Référent") + " : " + (c.x.dernier.texte || ""), ouvrir: () => import("./messagerie.js").then(m => m.ouvrirEquipe(code)) });
+  }).catch(() => {}));
+  if (qh) t.push(import("./chatbot-equipe.js").then(m => m.appelChat(CONF, "questions_liste", { code })).then(r => {
+    const q = (r.a_traiter || []).map(x => ({ x, d: duJour(x.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
+    if (q) lignes.push({ d: q.d, ico: "❓", lib: "Question d'un habitant", txt: "« " + (q.x.question || "") + " »", ouvrir: () => import("./chatbot-equipe.js").then(m => m.ouvrir(CONF, code)) });
+  }).catch(() => {}));
+  await Promise.all(t);
+  if (lire() !== code) return;   // déconnecté entre-temps
+  lignes.sort((a, b) => b.d - a.d);
+  z.hidden = !lignes.length; if (!lignes.length) return;
+  z.innerHTML = `<p class="jour-t">Aujourd'hui</p>` + lignes.map((l, i) => `<button type="button" class="jour-l${l.urgent ? " urgent" : ""}" data-i="${i}"><span class="jour-ico" aria-hidden="true">${l.ico}</span>`
+    + `<span class="jour-txt"><small>${esc(l.lib)} · ${esc(hm(l.d))}</small><b>${esc(l.txt)}</b></span><span class="al-plus" aria-hidden="true">›</span></button>`).join("");
+  z.querySelectorAll("[data-i]").forEach(b => b.onclick = () => lignes[+b.dataset.i].ouvrir());
+  if (!JOUR_BRANCHE) {
+    JOUR_BRANCHE = true;
+    const relire = () => { const c = lire(); if (!document.hidden && c) nouveautesDuJour(c); };
+    document.addEventListener("visibilitychange", relire); addEventListener("pav-signalements", relire); addEventListener("pav-messages", relire); addEventListener("pav-chatbot", relire);
+  }
+}
+
+/* Tuile Signalements (17/12, sixtine : « comme pour l'agenda, dans le bouton le dernier signalement ») :
+ * le dernier signalement pas encore pris en charge, avec son heure (ou sa date) et son lieu ; en rouge comme le rendez-vous. */
+function dernierSurTuile(liste) {
+  const b = document.querySelector("[data-signalements]"); if (!b) return;
+  const x = liste.filter(o => o.etat === "recu" && !isNaN(new Date(o.date))).sort((u, v) => new Date(v.date) - new Date(u.date))[0];
+  let ligne = b.querySelector(".rdv-proche");
+  if (!x) { if (ligne) ligne.remove(); return; }
+  const d = new Date(x.date), auj = duJour(x.date);
+  const quand = auj ? hm(d) + " · aujourd'hui" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  if (!ligne) { ligne = document.createElement("small"); ligne.className = "rdv-proche"; b.querySelector(":scope > span:not(.pastille)").appendChild(ligne); }
+  ligne.innerHTML = "<b>" + (x.priorite === "urgente" ? "🚨 " : "📷 ") + esc(quand) + "</b><i>" + esc((x.nom || x.categorie || "Signalement") + (x.adresse ? " · " + x.adresse : "")) + "</i>";
 }
 
 /* Pastilles des tuiles Salles et Agenda (demande de sixtine du 16/12, comme Signalements) :
