@@ -100,7 +100,7 @@ export async function afficher(el, porte) {
       + (mails ? `<a class="tuile-outil" data-mails href="${esc(mails)}" target="_blank" rel="noopener" title="${esc(p.email || "Ma boîte mairie")}"><span class="pastille sombre">${ICONES.mails}</span><span>Mes mails</span></a>` : "")
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
-      + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${ICONES.question}</span><span>Questions au chatbot<small class="tuile-sous">Transmises par le Chatbot mairie</small></span></button>` : "")
+      + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${ICONES.question}</span><span>Questions des habitants via le chatbot</span></button>` : "")
       + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
@@ -133,7 +133,7 @@ export async function afficher(el, porte) {
   const bqh = el.querySelector("[data-questions]");
   if (bqh) {
     bqh.onclick = () => import("./chatbot-equipe.js").then(m => m.ouvrir(CONF, code));
-    const relireQ = () => { const b = document.querySelector("[data-questions]"), c = lire(); if (b && !document.hidden && c) import("./chatbot-equipe.js").then(async m => poserCompte(b, await m.compter(CONF, c), "Questions posées au chatbot")); };
+    const relireQ = () => { const b = document.querySelector("[data-questions]"), c = lire(); if (b && !document.hidden && c) import("./chatbot-equipe.js").then(async m => poserCompte(b, await m.compter(CONF, c), "Questions des habitants via le chatbot")); };
     relireQ();
     if (!CHAT_BRANCHE) { CHAT_BRANCHE = true; document.addEventListener("visibilitychange", relireQ); addEventListener("pav-chatbot", relireQ); }
   }
