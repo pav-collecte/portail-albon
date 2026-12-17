@@ -45,7 +45,8 @@ export async function repondre({ action, code }) {
   const p = PERSONNES[String(code || "").trim().toUpperCase()];
   if (action === "portail_entrer" || action === "portail_dates") {
     if (!p) return { ok: false, message: "Code inconnu. Vérifiez-le ou demandez-le à la mairie." };
-    const dates = p.droits.includes("agenda") ? [{ debut: jour(3), titre: "Conseil municipal" }, { debut: jour(5).slice(0, 10), journee: true, titre: "Journée citoyenne" }, { debut: jour(8), titre: "Arbre de Noël de l'école" }] : [];
+    const bientot = (() => { const d = new Date(Date.now() + 25 * 60000), z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "T" + z(d.getHours()) + ":" + z(d.getMinutes()); })();
+    const dates = p.droits.includes("agenda") ? [{ debut: bientot, titre: "Réunion travaux route de l'Argentelle" }, { debut: jour(3), titre: "Conseil municipal" }, { debut: jour(5).slice(0, 10), journee: true, titre: "Journée citoyenne" }, { debut: jour(8), titre: "Arbre de Noël de l'école" }] : [];
     const dates_tous = p.droits.includes("agenda") ? [{ debut: jour(1), titre: "Permanence du maire" }, { debut: jour(2), titre: "Commission travaux" }, dates[0]] : [];
     return Object.assign({ ok: true, dates, dates_tous,
       salles_demandes: p.droits.includes("salles") ? 2 : 0, agenda_jour: p.droits.includes("agenda") ? 1 : 0 }, p);

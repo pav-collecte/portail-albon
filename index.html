@@ -428,6 +428,10 @@ html.clavier #fen-messages .feuille { height: 100%; }
 .sg-appel { background: #2E7D4F; color: #fff; text-decoration: none; font-weight: 700; border-radius: 999px; padding: 10px 14px; min-height: 44px; display: inline-flex; align-items: center; }
 .sg-prio.agent { background: #4F6BED; color: #fff; }
 .sg-compte { position: absolute; top: -7px; right: -9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #E8B000; color: #1F3A2E; font: 800 13px/22px var(--font); text-align: center; box-shadow: 0 0 0 2px #fff; }
+.rdv-proche { display: block; margin-top: 4px; font: 12px/1.25 var(--font); color: #B3261E; }
+.rdv-proche b { display: block; font-weight: 800; }
+.rdv-proche i { display: block; font-style: normal; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tuile-outil.tuile-rdv { box-shadow: 0 0 0 2px #D42020 inset; }
 .sg-compte.urgent { background: #D42020; color: #fff; animation: sg-clign 1.2s ease-in-out infinite; }
 @keyframes sg-clign { 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .sg-compte.urgent { animation: none; } }
