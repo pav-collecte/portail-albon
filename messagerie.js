@@ -57,14 +57,14 @@ export function ouvrirReferent(code, conf) {
 /* ── Équipe : conversations des référents ── */
 export function ouvrirEquipe(code) {
   CODE = code; MODE = "equipe"; REF = null;
-  preparer("Dialogue avec les référents");
+  preparer("Dialogue avec les référents quartiers");
   conversations();
 }
 
 async function conversations() {
   FIL.classList.remove("avec-carte");
   clearInterval(MINUTERIE); REF = null; MSGS = [];
-  enTete("Dialogue avec les référents", "Un fil privé par référent"); RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
+  enTete("Dialogue avec les référents quartiers", "Un fil privé par référent"); RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
   FIL.innerHTML = `<p class="bulle attente">Lecture des conversations…</p>`;
   let r; try { r = await appelSignal("messages_conversations", { code: CODE }); } catch (e) { FIL.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const l = r.conversations || [];

@@ -101,7 +101,7 @@ export async function afficher(el, porte) {
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
       + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${ICONES.question}</span><span>Questions des habitants via le chatbot</span></button>` : "")
-      + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents</span></button>` : "")
+      + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents quartiers</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
@@ -344,7 +344,7 @@ function poserCompte(b, n, lib) {
 async function compteSignal(bouton, code) {
   let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
   const bme = document.querySelector("[data-messagerie-equipe]");
-  if (bme) import("./messagerie.js").then(m => m.pastille(bme, r.messages || 0, "Dialogue avec les référents"));
+  if (bme) import("./messagerie.js").then(m => m.pastille(bme, r.messages || 0, "Dialogue avec les référents quartiers"));
   let p = bouton.querySelector(".sg-compte");
   const n = (r.nouveaux || 0) + (r.demandes || 0);   // nouveaux signalements + demandes de référent
   if (!n && !r.urgents) { if (p) p.remove(); bouton.setAttribute("aria-label", "Signalements"); return; }
