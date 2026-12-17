@@ -182,8 +182,8 @@ function pastillesOutils(racine, p) {
 }
 
 /* Rendez-vous à ne pas rater (17/12, demande de sixtine : « j'ai un rendez-vous à 10 h à ne pas rater ») :
- * dans l'heure qui précède un de MES rendez-vous (avec une heure), la pastille de la tuile Agenda passe au rouge
- * et clignote, et la tuile dit « ⏰ 10 h · titre (dans 25 min) ». Rien à régler : vaut pour toutes les communes. */
+ * toute la journée, la tuile Agenda montre en rouge l'heure et le titre de MON prochain rendez-vous du jour (pastille rouge) ;
+ * dans l'heure qui précède, la pastille clignote, le cadre passe au rouge et la tuile dit « dans 25 min » (sixtine : « 2 h avant je devrais voir l'alerte »). Rien à régler : vaut pour toutes les communes. */
 let MES_DATES = [], RDV_MINUTEUR = 0;
 const RDV_AVANT = 60, RDV_APRES = 10;   // minutes : rouge 1 h avant, jusqu'à 10 min après le début
 function rdvProche(racine) {
@@ -193,13 +193,17 @@ function rdvProche(racine) {
     const m = String(d.debut || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
     if (!m || d.journee) return null;
     const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime(), ecart = (t - maint) / 60000;
-    return ecart <= RDV_AVANT && ecart >= -RDV_APRES ? { d, ecart, h: (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : "") } : null;
+    const auj = new Date(); auj.setHours(0, 0, 0, 0);
+    const memeJour = new Date(+m[1], +m[2] - 1, +m[3]).getTime() === auj.getTime();
+    return memeJour && ecart >= -RDV_APRES ? { d, ecart, h: (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : "") } : null;
   }).filter(Boolean).sort((u, v) => u.ecart - v.ecart)[0];
   let ligne = b.querySelector(".rdv-proche"), s = b.querySelector(".sg-compte");
-  if (!x) { if (ligne) ligne.remove(); if (s) { s.classList.remove("urgent"); if (s.dataset.rdv) s.remove(); } b.classList.remove("tuile-rdv"); return; }
+  if (!x) { if (ligne) ligne.remove(); if (s) { s.classList.remove("urgent", "rouge"); if (s.dataset.rdv) s.remove(); } b.classList.remove("tuile-rdv"); return; }
   if (!s) { s = document.createElement("span"); s.className = "sg-compte"; s.dataset.rdv = "1"; s.textContent = "!"; b.querySelector(".pastille").appendChild(s); }
-  s.classList.add("urgent"); b.classList.add("tuile-rdv");
-  const quand = x.ecart > 0.5 ? "dans " + Math.ceil(x.ecart) + " min" : "maintenant";
+  /* Toute la journée : pastille rouge et l'heure du prochain rendez-vous ; dans l'heure qui précède : clignote, cadre rouge. */
+  const proche = x.ecart <= RDV_AVANT;
+  s.classList.add("rouge"); s.classList.toggle("urgent", proche); b.classList.toggle("tuile-rdv", proche);
+  const quand = !proche ? "aujourd'hui" : x.ecart > 0.5 ? "dans " + Math.ceil(x.ecart) + " min" : "maintenant";
   if (!ligne) { ligne = document.createElement("small"); ligne.className = "rdv-proche"; b.querySelector(":scope > span:not(.pastille)").appendChild(ligne); }
   ligne.innerHTML = "<b>⏰ " + esc(x.h) + " · " + esc(quand) + "</b><i>" + esc(x.d.titre || "Rendez-vous") + "</i>";
   b.setAttribute("aria-label", "Agenda : rendez-vous à " + x.h + ", " + quand + " : " + (x.d.titre || ""));
