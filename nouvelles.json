@@ -1,7 +1,21 @@
 {
-  "maj": "2026-12-16T00:17:04.365Z",
+  "maj": "2026-12-17T17:17:54.905Z",
   "source": "wordpress",
   "articles": [
+    {
+      "titre": "Le Pneumobile à Laveyron du 26 au 28 janvier 2027",
+      "lien": "https://www.mairie-albon.fr/le-pneumobile-a-laveyron-du-26-au-28-janvier-2027/",
+      "date": "2026-12-17T17:33:20.000Z",
+      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/12/facebook-1095190007876491177957417935507-208x300.jpg",
+      "resume": "Les Hospices Civils de Lyon proposent un dépistage de la santé respiratoire pour les personnes de plus de 50 ans, fumeuses ou anciennes fumeuses. Le Pneumobile, unité mobile de dépistage, […]"
+    },
+    {
+      "titre": "Fermeture exceptionnelle de la mairie le vendredi 18 décembre",
+      "lien": "https://www.mairie-albon.fr/fermeture-exceptionnelle-de-la-mairie-le-vendredi-18-decembre/",
+      "date": "2026-12-17T17:30:54.000Z",
+      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/12/facebook-1095190007876491178129071251675-300x212.jpg",
+      "resume": "La mairie d’Albon informe la population qu’elle fermera exceptionnellement ses portes le vendredi 18 décembre 2026 à 12h30. L’équipe municipale souhaite à tous de joyeuses fêtes. Publié initialement sur la […]"
+    },
     {
       "titre": "Connaissez-vous les bons gestes de tri ?",
       "lien": "https://www.mairie-albon.fr/connaissez-vous-les-bons-gestes-de-tri/",
@@ -57,20 +71,6 @@
       "date": "2026-11-16T13:07:21.000Z",
       "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491145101587887757-300x169.jpg",
       "resume": "La commune d’Albon est heureuse de vous présenter son nouveau site internet mairie-albon.fr. Cette nouvelle présence en ligne vous permet désormais d’accéder facilement aux services officiels de la mairie. Le […]"
-    },
-    {
-      "titre": "Soirée solidaire au profit du Téléthon le 5 décembre",
-      "lien": "https://www.mairie-albon.fr/soiree-solidaire-au-profit-du-telethon-le-5-decembre/",
-      "date": "2026-11-16T10:36:32.000Z",
-      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491145067707891145-212x300.jpg",
-      "resume": "Le Comité des Fêtes d’Albon, en collaboration avec le Club des Chasseurs Albonnais, organise une soirée conviviale au profit du Téléthon le samedi 5 décembre 2026 à 20h00. Cette soirée […]"
-    },
-    {
-      "titre": "Boîtes de Noël solidaires à Albon",
-      "lien": "https://www.mairie-albon.fr/boites-de-noel-solidaires-a-albon/",
-      "date": "2026-11-16T10:32:59.000Z",
-      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491145052194559363-212x300.jpg",
-      "resume": "La mairie d’Albon organise une collecte de boîtes de Noël solidaires destinées aux personnes dans le besoin. Les Albonnais sont invités à préparer des boîtes contenant du gourmand (chocolats), du […]"
     }
   ]
 }
