@@ -255,8 +255,32 @@ function pastillesOutils(racine, p) {
   const na = +p.agenda_jour || 0;
   poser('[data-outil="agenda"]', na, "Agenda : " + na + " rendez-vous pour vous aujourd'hui");
   if (Array.isArray(p.dates)) MES_DATES = p.dates;
+  prochaineLocation(racine, p.salles_prochaine);
   rdvProche(racine);
   if (!RDV_MINUTEUR) RDV_MINUTEUR = setInterval(() => { if (!document.hidden) rdvProche(document); }, 30000);
+}
+
+/* Tuile Gestion des salles (17/12, sixtine : « mets la prochaine location », « le but est d'inciter à aller voir ») :
+ * pastille « 🏛️ ven. 19 déc. · 18 h › » + salle et objet ; un appui ouvre cette réservation dans l'appli Salles (#voir=res:ID:date),
+ * le reste de la tuile ouvre l'appli comme avant. Nom de la salle lu dans demande-infos.json de l'appli Salles (public). */
+let SALLES_NOMS = null;
+async function prochaineLocation(racine, r) {
+  const b = racine.querySelector('[data-outil="salles"]'); if (!b) return;
+  let l = b.querySelector(".tuile-info");
+  if (!r || !r.id || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || "")) { if (l) l.remove(); return; }
+  if (!SALLES_NOMS) { SALLES_NOMS = {}; try { const base = new URL("./", b.href.split("#")[0]).href; const d = await fetch(base + "demande-infos.json", { cache: "no-cache" }).then(x => x.json()); (d.salles || []).concat(d.autres || []).forEach(x => { if (x && x.id) SALLES_NOMS[x.id] = x.nom; }); } catch {} }
+  const [a, m, j] = r.date.split("-").map(Number), d = new Date(a, m - 1, j);
+  const auj = new Date(); auj.setHours(0, 0, 0, 0); const ecart = Math.round((d - auj) / 86400000);
+  const jour = ecart === 0 ? "aujourd'hui" : ecart === 1 ? "demain" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+  const h = /^\d{2}:\d{2}/.test(r.debut || "") ? " · " + (+r.debut.slice(0, 2)) + " h" + (r.debut.slice(3, 5) !== "00" ? " " + r.debut.slice(3, 5) : "") : "";
+  const salle = SALLES_NOMS[r.salle] || String(r.salle || "").replace(/^salle-/, "").replace(/-/g, " ");
+  if (!l) { l = document.createElement("span"); l.className = "tuile-info"; l.setAttribute("role", "button"); l.tabIndex = 0; b.querySelector(":scope > span:not(.pastille)").appendChild(l); }
+  l.innerHTML = "<b><span>" + esc(jour) + "</span><u aria-hidden=\"true\">›</u></b><i>" + esc((h ? h.slice(3) + " · " : "") + salle + (r.objet ? " · " + r.objet : "")) + "</i>";
+  l.setAttribute("aria-label", "Prochaine location : " + salle + ", " + jour + h + (r.objet ? ", " + r.objet : "") + ". Ouvrir la réservation");
+  const voir = e => { e.preventDefault(); e.stopPropagation();
+    const u = new URL(b.href), hs = new URLSearchParams(u.hash.replace(/^#/, "")); hs.set("voir", "res:" + r.id + ":" + r.date); u.hash = hs.toString();
+    if (b.target === "_blank") window.open(u.href, "_blank", "noopener"); else location.href = u.href; };
+  l.onclick = voir; l.onkeydown = e => { if (e.key === "Enter" || e.key === " ") voir(e); };
 }
 
 /* Rendez-vous à ne pas rater (17/12, demande de sixtine : « j'ai un rendez-vous à 10 h à ne pas rater ») :
@@ -320,7 +344,7 @@ async function compteSignal(bouton, code) {
 function quand(x) {
   const m = String(x.debut || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); if (!m) return ["", ""];
   const d = new Date(+m[1], +m[2] - 1, +m[3]);
-  const j = d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const j = d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
   return [j.charAt(0).toUpperCase() + j.slice(1), x.journee || !m[4] ? "journée" : (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : "")];
 }
 /* « Mes prochaines dates » : interrupteur Moi / Tous (choix gardé sur l'appareil).
