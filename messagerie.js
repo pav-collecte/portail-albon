@@ -27,6 +27,7 @@ const heure = s => { const d = new Date(s); if (isNaN(d)) return "";
   return new Date().toDateString() === d.toDateString() ? h : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " " + h; };
 
 function preparer(titre) {
+  if (FIL) FIL.classList.remove("avec-carte");
   FEN = document.getElementById("fen-messages"); FIL = FEN.querySelector("[data-fil]"); FORM = FEN.querySelector("[data-form]");
   JOINT = FEN.querySelector("[data-joint]"); TITRE = FEN.querySelector("h2"); RETOUR = FEN.querySelector("[data-retour]");
   enTete(titre);
@@ -61,6 +62,7 @@ export function ouvrirEquipe(code) {
 }
 
 async function conversations() {
+  FIL.classList.remove("avec-carte");
   clearInterval(MINUTERIE); REF = null; MSGS = [];
   enTete("Dialogue avec les référents", "Un fil privé par référent"); RETOUR.hidden = true; FORM.hidden = true; JOINT.hidden = true;
   FIL.innerHTML = `<p class="bulle attente">Lecture des conversations…</p>`;
@@ -77,6 +79,7 @@ async function conversations() {
   FIL.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => ouvrirConv(l.find(x => x.ref === b.dataset.ref)));
 }
 function ouvrirConv(c) {
+  FIL.classList.remove("avec-carte");
   REF = c; clearInterval(MINUTERIE);
   enTete(c.nom, "Référent de quartier" + (c.adresse ? " · " + c.adresse : ""), avatar(c.nom, false, true)); RETOUR.hidden = false; FORM.hidden = false;
   if (aPlace(c)) TITRE.insertAdjacentHTML("beforeend", `<button type="button" class="msg-quartier" data-quartier title="Voir son quartier" aria-label="Voir son quartier sur la carte">🗺️</button>`);
@@ -101,6 +104,7 @@ async function carteQuartiers(liste, seul) {
   const refs = liste.filter(aPlace);
   if (!seul) { enTete("Carte des quartiers", refs.length + " référent" + (refs.length > 1 ? "s" : "") + " · appuyez sur un cercle"); RETOUR.hidden = false; RETOUR.onclick = () => conversations(); }
   else RETOUR.onclick = () => { RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); }; ouvrirConv(seul); };
+  FIL.classList.add("avec-carte");
   FIL.innerHTML = `<div class="msg-carte" data-carte></div><div class="msg-legende">${refs.map(c => `<button type="button" data-ref="${esc(c.ref)}"><span style="background:${teinte(c.nom)}"></span>${esc(c.nom)} <small>${esc(rayonTxt(c))}</small></button>`).join("")}</div>`;
   try { await chargeCarte("leaflet.css", true); await chargeCarte("leaflet.js"); } catch (e) { FIL.querySelector("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const L = window.L, z = FIL.querySelector("[data-carte]");
