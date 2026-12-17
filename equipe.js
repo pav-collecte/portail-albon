@@ -191,8 +191,8 @@ async function nouveautesDuJour(code) {
   if (lire() !== code) return;   // déconnecté entre-temps
   lignes.sort((a, b) => b.d - a.d);
   z.hidden = !lignes.length; if (!lignes.length) return;
-  z.innerHTML = `<p class="jour-t">Aujourd'hui</p>` + lignes.map((l, i) => `<button type="button" class="jour-l${l.urgent ? " urgent" : ""}" data-i="${i}"><span class="jour-ico" aria-hidden="true">${l.ico}</span>`
-    + `<span class="jour-txt"><small>${esc(l.lib)} · ${esc(hm(l.d))}</small><b>${esc(l.txt)}</b></span><span class="al-plus" aria-hidden="true">›</span></button>`).join("");
+  z.innerHTML = lignes.map((l, i) => `<button type="button" class="jour-l${l.urgent ? " urgent" : ""}" data-i="${i}" aria-label="${esc(l.lib + " aujourd'hui à " + hm(l.d) + " : " + l.txt)}"><span class="jour-ico" aria-hidden="true">${l.ico}</span>`
+    + `<span class="jour-txt"><small>${esc(hm(l.d))}</small>${esc(l.txt)}</span><span class="al-plus" aria-hidden="true">›</span></button>`).join("");
   z.querySelectorAll("[data-i]").forEach(b => b.onclick = () => lignes[+b.dataset.i].ouvrir());
   if (!JOUR_BRANCHE) {
     JOUR_BRANCHE = true;
@@ -265,7 +265,8 @@ function rdvProche(racine) {
   /* Bandeau en tête de l'appli (17/12, sixtine : « en en-tête pas de bandeau d'alerte ») : un appui ouvre l'agenda. */
   if (ban) {
     ban.href = b.href; ban.hidden = false; ban.classList.toggle("proche", proche);
-    ban.innerHTML = `<span class="al-ico" aria-hidden="true">⏰</span><span class="al-txt"><small>Votre rendez-vous ${proche ? esc(quand) : "aujourd'hui"}</small><b>${esc(x.h)} · ${esc(x.d.titre || "Rendez-vous")}</b>${x.d.lieu ? `<span>${esc(x.d.lieu)}</span>` : ""}</span><span class="al-plus" aria-hidden="true">›</span>`;
+    ban.innerHTML = `<span class="al-ico" aria-hidden="true">⏰</span><span class="al-txt"><b>${esc(x.h)}${proche ? " · " + esc(quand) : ""}</b> · ${esc(x.d.titre || "Rendez-vous")}${x.d.lieu ? " · " + esc(x.d.lieu) : ""}</span><span class="al-plus" aria-hidden="true">›</span>`;
+    ban.setAttribute("aria-label", "Votre rendez-vous aujourd'hui : " + x.h + ", " + (x.d.titre || ""));
   }
   b.setAttribute("aria-label", "Agenda : rendez-vous à " + x.h + ", " + quand + " : " + (x.d.titre || ""));
 }

@@ -256,7 +256,7 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 #installer .btn-installer:disabled { opacity: .5; }
 #installer ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.45; }
 /* Alertes de la commune (alertes.js) : bandeau en tête, couleur selon le niveau */
-.alertes { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.alertes { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .alerte { display: flex; gap: 12px; align-items: flex-start; border-radius: 14px; padding: 12px 14px; border: 1px solid; text-decoration: none; min-height: 44px; }
 .alerte .al-ico { flex: none; margin-top: 2px; }
 .alerte .al-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -273,18 +273,20 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .alerte.niv-rouge { background: #FBE3E1; border-color: #E7A39E; color: #6B1410; }
 .alerte.niv-rouge .al-ico { color: #B3261E; }
 /* Rendez-vous du jour (17/12, sixtine) : bandeau rouge en tête, au-dessus des alertes de la commune. */
-.rdv-bandeau { margin-bottom: 10px; align-items: center; }
-.rdv-bandeau .al-ico { font-size: 22px; margin: 0; }
+/* Bandeaux du haut compacts (17/12, sixtine : « ça prend trop de place ») : une ligne chacun, comme l'info repliée. */
+.rdv-bandeau { margin-bottom: -8px; align-items: center; gap: 8px; padding: 7px 12px; min-height: 0; border-radius: 999px; font-size: 14px; }
+.rdv-bandeau .al-ico { font-size: 17px; margin: 0; }
+.rdv-bandeau .al-txt { flex-direction: row; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.rdv-bandeau .al-txt b { font-size: 14px; }
+.rdv-bandeau .al-plus { font-size: 18px; }
 .rdv-bandeau.proche { box-shadow: 0 0 0 2px #D42020; animation: sg-clign 1.2s ease-in-out 3; }
-/* Aujourd'hui (17/12) : nouveautés du jour de l'équipe, en tête */
-.jour-bandeau { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--brand); border-radius: 14px; padding: 8px 6px 4px 10px; margin-bottom: 12px; }
-.jour-t { margin: 2px 6px 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); }
-.jour-l { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
-.jour-l:first-of-type { border-top: 0; }
-.jour-ico { font-size: 20px; flex: none; }
-.jour-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.jour-txt small { font-size: 11px; font-weight: 700; color: var(--muted); }
-.jour-txt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jour-bandeau { display: flex; flex-direction: column; gap: 6px; margin-bottom: -4px; }
+.jour-l { appearance: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
+.jour-ico { font-size: 16px; flex: none; }
+.jour-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jour-txt small { font-size: 13px; font-weight: 700; color: var(--muted); margin-right: 4px; }
+.jour-l .al-plus { font-size: 18px; color: var(--muted); }
+.jour-l.urgent { border-color: #E7A39E; }
 .jour-l.urgent .jour-txt small { color: #B3261E; }
 /* Écran Alertes de l'équipe (alertes-equipe.js) */
 #fen-alertes { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); }
