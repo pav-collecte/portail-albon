@@ -478,6 +478,7 @@ html.clavier #fen-messages .feuille { height: 100%; }
 .tuile-info[data-etat="acceptee"] { background: #e2f3e5; border-color: #5aa46a; }
 .tuile-info[data-etat="refusee"] { background: #fde8e6; border-color: #d9776b; }
 .tuile-info[data-etat="demande"] { background: #fde8e6; border-color: #c62828; color: #8e1b1b; }
+.tuile-sous { display: block; margin-top: 4px; font: 600 12px/1.25 var(--font); opacity: .8; }
 .rdv-proche { display: block; margin-top: 4px; font: 12px/1.25 var(--font); color: #B3261E; }
 /* Mes outils (17/12, sixtine : « pourquoi un fond blanc ? il faudrait la même chose ») : l'info des tuiles Collecte et Salles
    s'écrit comme celle d'Agenda et Signalements, directement sur la tuile (sans fond ni cadre) ; elle reste une zone à part au toucher. */
@@ -651,9 +652,9 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
     <div class="actus-liste" data-zone></div>
   </div>
 </div>
-<div class="voile" id="fen-chatbot" hidden role="dialog" aria-modal="true" aria-label="Questions des habitants (équipe)">
+<div class="voile" id="fen-chatbot" hidden role="dialog" aria-modal="true" aria-label="Questions posées au chatbot de la mairie (équipe)">
   <div class="feuille chat">
-    <div class="chat-tete"><h2>Questions des habitants</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
+    <div class="chat-tete"><h2>Questions posées au Chatbot mairie</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
     <div class="actus-liste" data-zone></div>
   </div>
 </div>
