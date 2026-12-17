@@ -151,6 +151,7 @@ export async function afficher(el, porte) {
   if (SIGNAL_DEMANDE && signal) { const id = SIGNAL_DEMANDE; SIGNAL_DEMANDE = ""; import("./signalements-equipe.js").then(m => m.ouvrir(code, id)); }
   if (outils.some(t => t.id === "agenda")) dates(el.querySelector("[data-dates]"), code, p);
   pastillesOutils(el, p);
+  dernierPointCollecte();
   if (!OUTILS_BRANCHE) {   // relu au retour sur l'appli (une demande ou un rendez-vous a pu arriver entre-temps)
     OUTILS_BRANCHE = true;
     document.addEventListener("visibilitychange", async () => {
@@ -213,6 +214,21 @@ function dernierSurTuile(liste) {
   const quand = auj ? hm(d) + " · aujourd'hui" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
   if (!ligne) { ligne = document.createElement("small"); ligne.className = "rdv-proche"; b.querySelector(":scope > span:not(.pastille)").appendChild(ligne); }
   ligne.innerHTML = "<b>" + (x.priorite === "urgente" ? "🚨 " : "📷 ") + esc(quand) + "</b><i>" + esc((x.nom || x.categorie || "Signalement") + (x.adresse ? " · " + x.adresse : "")) + "</i>";
+}
+
+/* Tuile Tournée Collecte (17/12, sixtine : « en petit le dernier point envoyé ») : dernier relevé de la commune
+ * (heure ou date + nom du point), lu dans la météo publique de la Collecte (donnees.json) ; rien d'autre n'est montré. */
+async function dernierPointCollecte() {
+  const b = document.querySelector('[data-outil="collecte"]'), page = CONF && CONF.habitants && CONF.habitants.meteo;
+  if (!b || !/^https:\/\//.test(page || "")) return;
+  let d; try { d = await fetch(new URL("./", page.split("#")[0]).href + "donnees.json", { cache: "no-cache" }).then(r => r.json()); } catch { return; }
+  const o = (d.observations || []).filter(x => x && x.ts && !isNaN(new Date(x.ts))).sort((u, v) => new Date(v.ts) - new Date(u.ts))[0];
+  let l = b.querySelector(".tuile-info");
+  if (!o) { if (l) l.remove(); return; }
+  const site = (d.referentiel || []).find(x => x.site === o.site), t = new Date(o.ts);
+  const quand = duJour(o.ts) ? hm(t) : t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  if (!l) { l = document.createElement("small"); l.className = "tuile-info"; b.querySelector(":scope > span:not(.pastille)").appendChild(l); }
+  l.innerHTML = "<b>📷 Dernier point · " + esc(quand) + "</b><i>" + esc((site && site.nom) || o.site || "") + "</i>";
 }
 
 /* Pastilles des tuiles Salles et Agenda (demande de sixtine du 16/12, comme Signalements) :
