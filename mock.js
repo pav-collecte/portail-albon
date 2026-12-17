@@ -92,7 +92,7 @@ export async function repondreSignal(b) {
       return { ok: false, message: "Action réservée à l'équipe." };
     }
     const nl = MSGS.slice(LU.mairie).filter(m => m.de === "referent").length;
-    if (b.action === "messages_conversations") { const d = MSGS[MSGS.length - 1]; return { ok: true, conversations: [{ ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", nonlus: nl, dernier: d ? { date: d.date, de: d.de, texte: d.texte || "📎 " + d.pj_nom } : null }, { ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", nonlus: 0, dernier: null }] }; }
+    if (b.action === "messages_conversations") { const d = MSGS[MSGS.length - 1]; return { ok: true, conversations: [{ ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", lat: 45.2449, lon: 4.8603, rayon: 250, nonlus: nl, dernier: d ? { date: d.date, de: d.de, texte: d.texte || "📎 " + d.pj_nom } : null }, { ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", lat: 45.2401, lon: 4.8655, rayon: 400, nonlus: 0, dernier: null }] }; }
     if (b.ref === "DEMO-REF2") return b.action === "messages_fil" ? { ok: true, ref: "DEMO-REF2", nom: "Marc", adresse: "Chemin des Vignes", messages: [] } : { ok: false, message: "Démonstration : fil vide." };
     if (b.action === "messages_fil") { LU.mairie = MSGS.length; return { ok: true, ref: "DEMO-REF", nom: "Léa", adresse: "Rue du Lavoir", lu: new Date().toISOString(), messages: MSGS }; }
     if (b.action === "message_repondre") { const r = nouveau("mairie"); LU.mairie = MSGS.length; return r; }

@@ -72,15 +72,53 @@ async function conversations() {
       + `<span class="msg-apercu">${c.dernier ? (c.dernier.de === "mairie" ? "Vous : " : "") + esc(c.dernier.texte) : "<i>Pas encore de message : écrivez-lui !</i>"}</span></span>`
       + `<span class="msg-conv-droite">${c.dernier ? `<span class="petit">${esc(heure(c.dernier.date))}</span>` : ""}${c.nonlus ? `<span class="msg-nb">${c.nonlus}</span>` : ""}</span></button>`).join("")
     : `<p class="petit al-aide">Aucun référent de quartier pour l'instant. Les habitants peuvent le devenir après un signalement ; vous acceptez leur demande dans l'écran Signalements.</p>`;
-  FIL.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => {
-    const c = l.find(x => x.ref === b.dataset.ref); REF = c;
-    enTete(c.nom, "Référent de quartier" + (c.adresse ? " · " + c.adresse : ""), avatar(c.nom, false, true)); RETOUR.hidden = false; FORM.hidden = false;
-    RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); };
-    FIL.innerHTML = `<p class="bulle attente">Lecture des messages…</p>`;
-    lireFil(true);
-    MINUTERIE = setInterval(() => { if (!document.hidden) lireFil(false); }, 20000);
-  });
+  if (l.some(aPlace)) FIL.insertAdjacentHTML("afterbegin", `<div class="msg-vues"><button type="button" class="actif" aria-pressed="true">☰ Liste</button><button type="button" data-voir-carte aria-pressed="false">🗺️ Carte des quartiers</button></div>`);
+  const vc = FIL.querySelector("[data-voir-carte]"); if (vc) vc.onclick = () => carteQuartiers(l, null);
+  FIL.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => ouvrirConv(l.find(x => x.ref === b.dataset.ref)));
 }
+function ouvrirConv(c) {
+  REF = c; clearInterval(MINUTERIE);
+  enTete(c.nom, "Référent de quartier" + (c.adresse ? " · " + c.adresse : ""), avatar(c.nom, false, true)); RETOUR.hidden = false; FORM.hidden = false;
+  if (aPlace(c)) TITRE.insertAdjacentHTML("beforeend", `<button type="button" class="msg-quartier" data-quartier title="Voir son quartier" aria-label="Voir son quartier sur la carte">🗺️</button>`);
+  const q = TITRE.querySelector("[data-quartier]"); if (q) q.onclick = () => carteQuartiers([c], c);
+  RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); };
+  FIL.innerHTML = `<p class="bulle attente">Lecture des messages…</p>`;
+  lireFil(true);
+  MINUTERIE = setInterval(() => { if (!document.hidden) lireFil(false); }, 20000);
+}
+
+/* Carte des quartiers (17/12, sixtine : « une carte pour bien voir son quartier », « un cercle de couverture paramétrable ») :
+ * chaque référent = un cercle de sa couleur autour de l'adresse de son quartier, rayon réglé dans la console (sinon celui de la commune, 800 m par défaut).
+ * Un appui sur un cercle ouvre son fil. Depuis un fil : la carte de ce seul référent, « Retour » revient aux messages. */
+const RAYON_DEFAUT = 800;
+const aPlace = c => c && isFinite(+c.lat) && isFinite(+c.lon) && (+c.lat || +c.lon);
+const chargeCarte = (src, css) => new Promise((ok, ko) => {
+  if (css) { if (!document.querySelector(`link[href="${src}"]`)) { const k = document.createElement("link"); k.rel = "stylesheet"; k.href = src; document.head.appendChild(k); } return ok(); }
+  if (window.L) return ok(); const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = () => ko(new Error("Carte indisponible (réseau).")); document.head.appendChild(t);
+});
+async function carteQuartiers(liste, seul) {
+  clearInterval(MINUTERIE); FORM.hidden = true; JOINT.hidden = true;
+  const refs = liste.filter(aPlace);
+  if (!seul) { enTete("Carte des quartiers", refs.length + " référent" + (refs.length > 1 ? "s" : "") + " · appuyez sur un cercle"); RETOUR.hidden = false; RETOUR.onclick = () => conversations(); }
+  else RETOUR.onclick = () => { RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); }; ouvrirConv(seul); };
+  FIL.innerHTML = `<div class="msg-carte" data-carte></div><div class="msg-legende">${refs.map(c => `<button type="button" data-ref="${esc(c.ref)}"><span style="background:${teinte(c.nom)}"></span>${esc(c.nom)} <small>${esc(rayonTxt(c))}</small></button>`).join("")}</div>`;
+  try { await chargeCarte("leaflet.css", true); await chargeCarte("leaflet.js"); } catch (e) { FIL.querySelector("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  const L = window.L, z = FIL.querySelector("[data-carte]");
+  const m = L.map(z, { zoomControl: true, attributionControl: true });
+  if (refs.length) m.setView([+refs[0].lat, +refs[0].lon], 15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  const groupe = L.featureGroup().addTo(m);
+  refs.forEach(c => {
+    const coul = teinte(c.nom), r = +c.rayon > 0 ? +c.rayon : RAYON_DEFAUT;
+    const cercle = L.circle([+c.lat, +c.lon], { radius: r, color: coul, weight: 2, fillColor: coul, fillOpacity: .18 }).addTo(groupe);
+    L.circleMarker([+c.lat, +c.lon], { radius: 5, color: "#fff", weight: 2, fillColor: coul, fillOpacity: 1 }).addTo(groupe)
+      .bindTooltip(esc(c.nom), { permanent: true, direction: "top", offset: [0, -6], className: "msg-etiquette" });
+    if (!seul) cercle.on("click", () => ouvrirConv(c));
+  });
+  setTimeout(() => { m.invalidateSize(); if (refs.length) m.fitBounds(groupe.getBounds(), { padding: [20, 20], maxZoom: 17 }); }, 60);
+  FIL.querySelectorAll(".msg-legende [data-ref]").forEach(b => b.onclick = () => { if (!seul) ouvrirConv(refs.find(x => x.ref === b.dataset.ref)); else { const c = seul; m.fitBounds(groupe.getBounds(), { padding: [20, 20], maxZoom: 17 }); return c; } });
+}
+const rayonTxt = c => { const r = +c.rayon > 0 ? +c.rayon : RAYON_DEFAUT; return r >= 1000 ? (r / 1000).toLocaleString("fr-FR") + " km" : r + " m"; };
 
 async function lireFil(premier, commune) {
   if (EN_COURS) return;
