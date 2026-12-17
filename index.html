@@ -479,6 +479,12 @@ html.clavier #fen-messages .feuille { height: 100%; }
 .tuile-info[data-etat="refusee"] { background: #fde8e6; border-color: #d9776b; }
 .tuile-info[data-etat="demande"] { background: #fde8e6; border-color: #c62828; color: #8e1b1b; }
 .rdv-proche { display: block; margin-top: 4px; font: 12px/1.25 var(--font); color: #B3261E; }
+/* Mes outils (17/12, sixtine : « pourquoi un fond blanc ? il faudrait la même chose ») : l'info des tuiles Collecte et Salles
+   s'écrit comme celle d'Agenda et Signalements, directement sur la tuile (sans fond ni cadre) ; elle reste une zone à part au toucher. */
+.tuile-outil .tuile-info { margin-top: 4px; padding: 0; background: none; border: 0; border-radius: 0; font: 12px/1.25 var(--font); color: inherit; animation: none; }
+.tuile-outil .tuile-info b { font-weight: 800; justify-content: flex-start; }
+.tuile-outil .tuile-info i { font-weight: 600; }
+.tuile-outil .tuile-info[data-etat="demande"] { background: none; color: #B3261E; }
 .rdv-proche b { display: block; font-weight: 800; }
 .rdv-proche i { display: block; font-style: normal; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tuile-outil.tuile-rdv { box-shadow: 0 0 0 2px #D42020 inset; }
