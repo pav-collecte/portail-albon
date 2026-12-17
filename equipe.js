@@ -255,7 +255,7 @@ function pastillesOutils(racine, p) {
   const na = +p.agenda_jour || 0;
   poser('[data-outil="agenda"]', na, "Agenda : " + na + " rendez-vous pour vous aujourd'hui");
   if (Array.isArray(p.dates)) MES_DATES = p.dates;
-  prochaineLocation(racine, p.salles_prochaine);
+  prochaineLocation(racine, p.salles_prochaine, p.salles_derniere);
   rdvProche(racine);
   if (!RDV_MINUTEUR) RDV_MINUTEUR = setInterval(() => { if (!document.hidden) rdvProche(document); }, 30000);
 }
@@ -264,19 +264,32 @@ function pastillesOutils(racine, p) {
  * pastille « 🏛️ ven. 19 déc. · 18 h › » + salle et objet ; un appui ouvre cette réservation dans l'appli Salles (#voir=res:ID:date),
  * le reste de la tuile ouvre l'appli comme avant. Nom de la salle lu dans demande-infos.json de l'appli Salles (public). */
 let SALLES_NOMS = null;
-async function prochaineLocation(racine, r) {
+/* Dernière demande reçue pas encore traitée (17/12, sixtine, gestionnaires seulement) : elle passe AVANT la prochaine location,
+ * en rouge : « 📨 Demande · aujourd'hui 14 h » + salle, date et objet ; un appui l'ouvre dans l'appli Salles pour l'accepter ou la refuser. */
+async function prochaineLocation(racine, r, dem) {
   const b = racine.querySelector('[data-outil="salles"]'); if (!b) return;
   let l = b.querySelector(".tuile-info");
+  if (dem && dem.id && /^\d{4}-\d{2}-\d{2}$/.test(dem.date || "")) {
+    r = { id: dem.id, salle: dem.salle, date: dem.date, debut: dem.debut, objet: dem.objet, demande: true };
+    const q = new Date(dem.recue || ""), auj = new Date(); auj.setHours(0, 0, 0, 0);
+    const ec = isNaN(q) ? null : Math.round((new Date(q.getFullYear(), q.getMonth(), q.getDate()) - auj) / 86400000);
+    r.titre = "Demande"; r.recueTxt = ec === 0 ? "reçue à " + q.getHours() + " h" + (q.getMinutes() ? " " + String(q.getMinutes()).padStart(2, "0") : "") : ec === -1 ? "reçue hier" : ec !== null ? "reçue le " + q.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
+  }
   if (!r || !r.id || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || "")) { if (l) l.remove(); return; }
   if (!SALLES_NOMS) { SALLES_NOMS = {}; try { const base = new URL("./", b.href.split("#")[0]).href; const d = await fetch(base + "demande-infos.json", { cache: "no-cache" }).then(x => x.json()); (d.salles || []).concat(d.autres || []).forEach(x => { if (x && x.id) SALLES_NOMS[x.id] = x.nom; }); } catch {} }
   const [a, m, j] = r.date.split("-").map(Number), d = new Date(a, m - 1, j);
   const auj = new Date(); auj.setHours(0, 0, 0, 0); const ecart = Math.round((d - auj) / 86400000);
-  const jour = ecart === 0 ? "aujourd'hui" : ecart === 1 ? "demain" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+  const jour = ecart === 0 ? "aujourd'hui" : ecart === 1 ? "demain" : d.toLocaleDateString("fr-FR", ecart > 6 ? { day: "numeric", month: "short" } : { weekday: "short", day: "numeric" });
   const h = /^\d{2}:\d{2}/.test(r.debut || "") ? " · " + (+r.debut.slice(0, 2)) + " h" + (r.debut.slice(3, 5) !== "00" ? " " + r.debut.slice(3, 5) : "") : "";
   const salle = SALLES_NOMS[r.salle] || String(r.salle || "").replace(/^salle-/, "").replace(/-/g, " ");
   if (!l) { l = document.createElement("span"); l.className = "tuile-info"; l.setAttribute("role", "button"); l.tabIndex = 0; b.querySelector(":scope > span:not(.pastille)").appendChild(l); }
-  l.innerHTML = "<b><span>" + esc(jour) + "</span><u aria-hidden=\"true\">›</u></b><i>" + esc((h ? h.slice(3) + " · " : "") + salle + (r.objet ? " · " + r.objet : "")) + "</i>";
-  l.setAttribute("aria-label", "Prochaine location : " + salle + ", " + jour + h + (r.objet ? ", " + r.objet : "") + ". Ouvrir la réservation");
+  if (r.demande) {
+    l.innerHTML = "<b><span>" + esc(r.titre) + "</span><u aria-hidden=\"true\">›</u></b><i>" + esc(salle + " · " + jour + (r.objet ? " · " + r.objet : "")) + "</i>";
+    l.dataset.etat = "demande"; l.setAttribute("aria-label", "Dernière demande, " + (r.recueTxt || "reçue") + ", à traiter : " + salle + ", " + jour + h + (r.objet ? ", " + r.objet : "") + ". Ouvrir la demande");
+  } else {
+    l.innerHTML = "<b><span>" + esc(jour) + "</span><u aria-hidden=\"true\">›</u></b><i>" + esc((h ? h.slice(3) + " · " : "") + salle + (r.objet ? " · " + r.objet : "")) + "</i>";
+    delete l.dataset.etat; l.setAttribute("aria-label", "Prochaine location : " + salle + ", " + jour + h + (r.objet ? ", " + r.objet : "") + ". Ouvrir la réservation");
+  }
   const voir = e => { e.preventDefault(); e.stopPropagation();
     const u = new URL(b.href), hs = new URLSearchParams(u.hash.replace(/^#/, "")); hs.set("voir", "res:" + r.id + ":" + r.date); u.hash = hs.toString();
     if (b.target === "_blank") window.open(u.href, "_blank", "noopener"); else location.href = u.href; };
