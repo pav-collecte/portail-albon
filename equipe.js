@@ -106,7 +106,7 @@ export async function afficher(el, porte) {
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
-  el.querySelector("[data-sortir]").onclick = () => { const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
+  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
   // Accès référent de ce téléphone perdu (déconnexion avant le 15/12 au soir) : redemandé au serveur, gardé comme « autre ».
   if (!autre() && !quartier && !RETROUVE) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
   ERREUR = "";
@@ -187,7 +187,8 @@ function pastillesOutils(racine, p) {
 let MES_DATES = [], RDV_MINUTEUR = 0;
 const RDV_AVANT = 60, RDV_APRES = 10;   // minutes : rouge 1 h avant, jusqu'à 10 min après le début
 function rdvProche(racine) {
-  const b = racine.querySelector('[data-outil="agenda"]'); if (!b) return;
+  const b = document.querySelector('[data-outil="agenda"]'), ban = document.getElementById("rdv-bandeau");
+  if (!b) { if (ban) ban.hidden = true; return; }
   const maint = Date.now();
   const x = MES_DATES.map(d => {
     const m = String(d.debut || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
@@ -198,6 +199,7 @@ function rdvProche(racine) {
     return memeJour && ecart >= -RDV_APRES ? { d, ecart, h: (+m[4]) + " h" + (m[5] !== "00" ? " " + m[5] : "") } : null;
   }).filter(Boolean).sort((u, v) => u.ecart - v.ecart)[0];
   let ligne = b.querySelector(".rdv-proche"), s = b.querySelector(".sg-compte");
+  if (!x && ban) ban.hidden = true;
   if (!x) { if (ligne) ligne.remove(); if (s) { s.classList.remove("urgent", "rouge"); if (s.dataset.rdv) s.remove(); } b.classList.remove("tuile-rdv"); return; }
   if (!s) { s = document.createElement("span"); s.className = "sg-compte"; s.dataset.rdv = "1"; s.textContent = "!"; b.querySelector(".pastille").appendChild(s); }
   /* Toute la journée : pastille rouge et l'heure du prochain rendez-vous ; dans l'heure qui précède : clignote, cadre rouge. */
@@ -206,6 +208,11 @@ function rdvProche(racine) {
   const quand = !proche ? "aujourd'hui" : x.ecart > 0.5 ? "dans " + Math.ceil(x.ecart) + " min" : "maintenant";
   if (!ligne) { ligne = document.createElement("small"); ligne.className = "rdv-proche"; b.querySelector(":scope > span:not(.pastille)").appendChild(ligne); }
   ligne.innerHTML = "<b>⏰ " + esc(x.h) + " · " + esc(quand) + "</b><i>" + esc(x.d.titre || "Rendez-vous") + "</i>";
+  /* Bandeau en tête de l'appli (17/12, sixtine : « en en-tête pas de bandeau d'alerte ») : un appui ouvre l'agenda. */
+  if (ban) {
+    ban.href = b.href; ban.hidden = false; ban.classList.toggle("proche", proche);
+    ban.innerHTML = `<span class="al-ico" aria-hidden="true">⏰</span><span class="al-txt"><small>Votre rendez-vous ${proche ? esc(quand) : "aujourd'hui"}</small><b>${esc(x.h)} · ${esc(x.d.titre || "Rendez-vous")}</b>${x.d.lieu ? `<span>${esc(x.d.lieu)}</span>` : ""}</span><span class="al-plus" aria-hidden="true">›</span>`;
+  }
   b.setAttribute("aria-label", "Agenda : rendez-vous à " + x.h + ", " + quand + " : " + (x.d.titre || ""));
 }
 

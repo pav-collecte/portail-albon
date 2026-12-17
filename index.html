@@ -272,6 +272,10 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .alerte.niv-orange .al-ico { color: #B34700; }
 .alerte.niv-rouge { background: #FBE3E1; border-color: #E7A39E; color: #6B1410; }
 .alerte.niv-rouge .al-ico { color: #B3261E; }
+/* Rendez-vous du jour (17/12, sixtine) : bandeau rouge en tête, au-dessus des alertes de la commune. */
+.rdv-bandeau { margin-bottom: 10px; align-items: center; }
+.rdv-bandeau .al-ico { font-size: 22px; margin: 0; }
+.rdv-bandeau.proche { box-shadow: 0 0 0 2px #D42020; animation: sg-clign 1.2s ease-in-out 3; }
 /* Écran Alertes de l'équipe (alertes-equipe.js) */
 #fen-alertes { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); }
 #fen-alertes .feuille { max-width: 30rem; height: min(760px, 92%); animation: apparait .18s ease-out; }
@@ -532,6 +536,7 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
   </div>
   <div class="demo" id="demo" hidden>Démonstration : données d'exemple. Codes DEMO-ELU, DEMO-AGENT ou DEMO-REF (référent de quartier).</div>
   <main>
+    <a class="alerte niv-rouge rdv-bandeau" id="rdv-bandeau" hidden></a>
     <section class="alertes" id="alertes" aria-label="Alertes de la commune" aria-live="polite" hidden></section>
     <section class="carte" id="nouvelles" aria-label="Dernières nouvelles" hidden></section>
     <h2 class="rubrique" id="rubrique-habitants" hidden>Pour les habitants</h2>
