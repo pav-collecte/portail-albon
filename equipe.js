@@ -161,7 +161,8 @@ export async function afficher(el, porte) {
   }
 }
 
-/* « Aujourd'hui » (17/12, sixtine : « dans le bandeau, le dernier signalement du jour, le dernier message du jour… ») :
+/* Seulement ce qui n'est pas traité (17/12, sixtine) : signalement « reçu », message non lu, question à traiter.
+ * « Aujourd'hui » (17/12, sixtine : « dans le bandeau, le dernier signalement du jour, le dernier message du jour… ») :
  * en tête de l'appli, sous le rendez-vous du jour, la dernière nouveauté du jour de chaque sorte, selon les droits de la personne.
  * Un appui ouvre l'écran concerné. Rien d'aujourd'hui : le bloc reste caché. Relu au retour dans l'appli. Vaut pour toutes les communes. */
 let JOUR_BRANCHE = false;
@@ -175,12 +176,12 @@ async function nouveautesDuJour(code) {
   const t = [];
   if (sig) t.push(appelSignal("signalements_liste", { code }).then(r => {
     dernierSurTuile(r.signalements || []);
-    const s = (r.signalements || []).map(x => ({ x, d: duJour(x.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
+    const s = (r.signalements || []).filter(x => x.etat === "recu").map(x => ({ x, d: duJour(x.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
     if (s) lignes.push({ d: s.d, ico: "📷", lib: "Dernier signalement", txt: (s.x.nom || s.x.categorie || "Signalement") + (s.x.adresse ? " · " + s.x.adresse : ""), urgent: s.x.priorite === "urgente",
       ouvrir: () => import("./signalements-equipe.js").then(m => m.ouvrir(code, s.x.id)) });
   }).catch(() => {}));
   if (msgE) t.push(appelSignal("messages_conversations", { code }).then(r => {
-    const c = (r.conversations || []).filter(x => x.dernier && x.dernier.de !== "mairie").map(x => ({ x, d: duJour(x.dernier.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
+    const c = (r.conversations || []).filter(x => x.dernier && x.dernier.de !== "mairie" && +x.nonlus > 0).map(x => ({ x, d: duJour(x.dernier.date) })).filter(o => o.d).sort((a, b) => b.d - a.d)[0];
     if (c) lignes.push({ d: c.d, ico: "💬", lib: "Dernier message", txt: (c.x.nom || "Référent") + " : " + (c.x.dernier.texte || ""), ouvrir: () => import("./messagerie.js").then(m => m.ouvrirEquipe(code)) });
   }).catch(() => {}));
   if (qh) t.push(import("./chatbot-equipe.js").then(m => m.appelChat(CONF, "questions_liste", { code })).then(r => {
