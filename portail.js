@@ -101,6 +101,7 @@ async function demarrer() {
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}${t.sous ? `<small>${esc(t.sous)}</small>` : ""}</span></a>`).join("");
   brancherSignaler(conf, ouvrir);
   meteoMini.afficher(conf, demo);
+  import("./salles-habitant.js").then(m => m.brancher(conf, demo)).catch(() => {});
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
   nouvelles.miniTuile(ta, actus);
   if (ta) ta.onclick = e => { e.preventDefault(); nouvelles.marquerVu(actus); voirActus(); };
@@ -158,7 +159,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-c2d1a8f";
+const VERSION = "pilote-b26c73b";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
