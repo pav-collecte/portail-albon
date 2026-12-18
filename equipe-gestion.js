@@ -8,7 +8,8 @@ import { appelEquipe } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const AG = [["non", "Aucun"], ["oui", "Accès"], ["admin", "Admin"]], SA = [["non", "Aucun"], ["oui", "Consult."], ["gestion", "Gestion"]];
-let CONF = {}, CODE = "", FEN = null, ZONE = null, TITRE = null, DATA = null, ATT = {}, MSG = null;
+let CONF = {}, CODE = "", FEN = null, ZONE = null, TITRE = null, DATA = null, ATT = {}, MSG = null, RECH = "";
+const sansAccent = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function ouvrir(conf, code) {
   CONF = conf; CODE = code; ATT = {}; DATA = null; MSG = null;
@@ -48,8 +49,8 @@ function grille() {
   const ligne = p => {
     const off = p.actif === "non", ref = p.role === "referent";
     const tete = `<td><button type="button" class="eq-nom" data-fiche="${p.id}">${ref ? "⭐ " : ""}${esc(p.nom)}${p.moi ? " (vous)" : ""}</button>${off ? '<small>⏸ suspendu</small>' : ref && p.quartier ? `<small>${esc(p.quartier)}</small>` : ""}</td>`;
-    if (ref) return `<tr class="ref${off ? " off" : ""}">${tete}<td colspan="${2 + cols.length}" class="eq-refexp">Espace référent (toujours) : signaler, son quartier, dialogue avec la mairie</td></tr>`;
-    return `<tr${off ? ' class="off"' : ""}>${tete}${DATA.applis.agenda ? sel(p, "agenda", AG) : ""}${DATA.applis.salles ? sel(p, "salles", SA) : ""}`
+    if (ref) return `<tr class="ref${off ? " off" : ""}" data-n="${esc(sansAccent(p.nom))}">${tete}<td colspan="${2 + cols.length}" class="eq-refexp">Espace référent (toujours) : signaler, son quartier, dialogue avec la mairie</td></tr>`;
+    return `<tr${off ? ' class="off"' : ""} data-n="${esc(sansAccent(p.nom))}">${tete}${DATA.applis.agenda ? sel(p, "agenda", AG) : ""}${DATA.applis.salles ? sel(p, "salles", SA) : ""}`
       + cols.map(c => { const x = (p.outils || {})[c.id] || {}, k = p.id + "|" + c.id, v = ATT[k] ? ATT[k].on : x.on;
         if (x.interdit) return `<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>`;
         if (c.id === "equipe" && p.moi) return `<td><input type="checkbox" checked disabled title="C'est vous : votre accès se règle dans la console"></td>`;
@@ -58,12 +59,27 @@ function grille() {
   const nb = Object.keys(ATT).length;
   ZONE.innerHTML = `<div class="eq-haut"><span class="petit">${P.length} personne${P.length > 1 ? "s" : ""}</span><button type="button" class="eq-btn eq-plein" data-ajouter>+ Ajouter</button></div>`
     + `<p class="al-msg" data-msg hidden role="status"></p>`
+    + `<div class="eq-cherche"><input type="search" data-cherche list="eq-noms" placeholder="🔍 Rechercher une personne…" autocomplete="off" aria-label="Rechercher une personne" value="${esc(RECH)}"><datalist id="eq-noms">${P.map(p => `<option value="${esc(p.nom)}">`).join("")}</datalist></div>`
+    + `<p class="petit" data-aucun hidden>Personne ne correspond.</p>`
     + `<div class="eq-table"><table class="eq-grille"><thead><tr><th>Personne</th>${DATA.applis.agenda ? "<th>Agenda</th>" : ""}${DATA.applis.salles ? "<th>Salles</th>" : ""}${cols.map(c => `<th>${esc(c.nom)}</th>`).join("")}</tr></thead><tbody>`
     + ag.map(ligne).join("") + (refs.length ? `<tr class="eq-sep"><td colspan="${3 + cols.length}">⭐ Référents de quartier (${refs.length})</td></tr>` + refs.map(ligne).join("") : "")
     + `</tbody></table></div>`
     + `<p class="petit al-aide">Touchez une case pour la changer : elle passe en jaune. Rien n'est enregistré avant « Enregistrer ». Touchez un nom pour envoyer son accès.</p>`
     + `<div class="eq-barre" data-barre${nb ? "" : " hidden"}><b data-nb>${nb} changement${nb > 1 ? "s" : ""}</b><button type="button" class="eq-btn" data-annuler>Annuler</button><button type="button" class="eq-btn eq-plein" data-ok>Enregistrer</button></div>`;
   if (MSG) { dire(MSG[0], MSG[1]); MSG = null; }
+  /* Recherche en tête (18/12, demande de sixtine) : complétion des noms, filtre la grille ; Entrée ouvre la fiche si une seule personne. */
+  const champ = ZONE.querySelector("[data-cherche]");
+  const filtrer = () => {
+    RECH = champ.value; const q = sansAccent(RECH.trim());
+    let vus = 0, refsVus = 0;
+    ZONE.querySelectorAll("tbody tr[data-n]").forEach(tr => { const ok = !q || tr.dataset.n.includes(q); tr.hidden = !ok; if (ok) { vus++; if (tr.classList.contains("ref")) refsVus++; } });
+    const sep = ZONE.querySelector("tr.eq-sep"); if (sep) sep.hidden = !!q && !refsVus;
+    ZONE.querySelector("[data-aucun]").hidden = vus > 0;
+    return vus;
+  };
+  champ.oninput = filtrer;
+  champ.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const l = [...ZONE.querySelectorAll("tbody tr[data-n]:not([hidden]) [data-fiche]")]; if (l.length === 1) fiche(+l[0].dataset.fiche); };
+  if (RECH) filtrer();
   const barre = () => { const n = Object.keys(ATT).length, b = ZONE.querySelector("[data-barre]"); b.hidden = !n; b.querySelector("[data-nb]").textContent = n + (n > 1 ? " changements" : " changement"); delete FEN.dataset.confirme; };
   ZONE.onchange = e => {
     const x = e.target, id = +x.dataset.id; if (!id) return;

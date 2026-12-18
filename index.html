@@ -157,6 +157,9 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .eq-haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .eq-btn { appearance: none; min-height: 44px; padding: 0 14px; border: 1px solid #D8DCD7; background: #fff; color: var(--ink); border-radius: 12px; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer; }
 .eq-btn.eq-plein { background: var(--brand); border-color: var(--brand); color: #fff; } .eq-btn[disabled] { opacity: .6; } .eq-large { width: 100%; min-height: 52px; font-size: 16px; margin-top: 8px; }
+.eq-cherche { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 0 0 8px; }
+.eq-cherche input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid #C9C4B8; border-radius: 12px; background: #fff; color: #1A1F1C; }
+.eq-grille tr[hidden] { display: none; }
 .eq-table { overflow-x: auto; background: #fff; border: 1px solid #E3DED2; border-radius: 14px; }
 .eq-grille { border-collapse: collapse; width: 100%; font-size: 13px; }
 .eq-grille th { font: 600 10.5px system-ui, sans-serif; color: #5d6a66; padding: 8px 2px; text-align: center; }
