@@ -145,13 +145,13 @@ export async function repondreSignal(b) {
 }
 
 /* Gérer l'équipe (18/12) : démonstration, rien n'est envoyé. */
-const EQ = { cols: [{ id: "alertes", nom: "Alerte" }, { id: "signalements", nom: "Signal." }, { id: "mails", nom: "Mails" }], applis: { agenda: true, salles: true }, commune: "Démo",
+const EQ = { cols: [{ id: "alertes", nom: "Alerte" }, { id: "signalements", nom: "Signal." }, { id: "mails", nom: "Mails" }, { id: "equipe", nom: "Équipe" }], applis: { agenda: true, salles: true }, commune: "Démo",
   personnes: [
-    { id: 2, nom: "Marie", actif: "oui", role: "", agenda: "admin", salles: "gestion", email: "marie@mairie-demo.fr", moi: true, outils: { alertes: { on: true }, signalements: { on: true }, mails: { on: true } } },
-    { id: 3, nom: "Paul Martin", actif: "oui", role: "", agenda: "oui", salles: "oui", email: "paul@mairie-demo.fr", outils: { alertes: { on: true }, signalements: { on: false }, mails: { on: true } } },
-    { id: 4, nom: "Christine", actif: "oui", role: "admin", agenda: "oui", salles: "non", email: "", outils: { alertes: { on: true }, signalements: { on: true }, mails: { on: true } } },
-    { id: 5, nom: "Alicia", actif: "non", role: "", agenda: "non", salles: "gestion", email: "", outils: { alertes: { on: true }, signalements: { on: false }, mails: { on: true } } },
-    { id: 6, nom: "Léa Durand", actif: "oui", role: "referent", agenda: "non", salles: "non", email: "", quartier: "Route de l'Argentelle", outils: { alertes: { on: false }, signalements: { on: false }, mails: { on: false, interdit: true } } },
+    { id: 2, nom: "Marie", actif: "oui", role: "", agenda: "admin", salles: "gestion", email: "marie@mairie-demo.fr", moi: true, outils: { alertes: { on: true }, signalements: { on: true }, mails: { on: true }, equipe: { on: true } } },
+    { id: 3, nom: "Paul Martin", actif: "oui", role: "", agenda: "oui", salles: "oui", email: "paul@mairie-demo.fr", outils: { alertes: { on: true }, signalements: { on: false }, mails: { on: true }, equipe: { on: false } } },
+    { id: 4, nom: "Christine", actif: "oui", role: "admin", agenda: "oui", salles: "non", email: "", outils: { alertes: { on: true }, signalements: { on: true }, mails: { on: true }, equipe: { on: true } } },
+    { id: 5, nom: "Alicia", actif: "non", role: "", agenda: "non", salles: "gestion", email: "", outils: { alertes: { on: true }, signalements: { on: false }, mails: { on: true }, equipe: { on: false } } },
+    { id: 6, nom: "Léa Durand", actif: "oui", role: "referent", agenda: "non", salles: "non", email: "", quartier: "Route de l'Argentelle", outils: { alertes: { on: false }, signalements: { on: false }, mails: { on: false, interdit: true }, equipe: { on: false, interdit: true } } },
   ] };
 export async function repondreEquipe(c) {
   await new Promise(ok => setTimeout(ok, 300));
@@ -160,7 +160,7 @@ export async function repondreEquipe(c) {
   const etat = m => Object.assign({ ok: true, message: m || "" }, JSON.parse(JSON.stringify(EQ)));
   if (c.action === "equipe_liste") return etat();
   if (c.action === "equipe_enregistrer") { (c.changements || []).forEach(x => { const q = EQ.personnes.find(y => y.id === x.id); if (!q) return; if (x.agenda) q.agenda = x.agenda; if (x.salles) q.salles = x.salles; Object.keys(x.outils || {}).forEach(o => { q.outils[o] = { on: x.outils[o] }; }); }); return etat((c.changements || []).length + " personne(s) mise(s) à jour (démo)."); }
-  if (c.action === "equipe_ajouter") { const id = Math.max(...EQ.personnes.map(x => x.id)) + 1; EQ.personnes.push({ id, nom: c.nom, actif: "oui", role: c.referent ? "referent" : "", agenda: c.agenda || "non", salles: c.salles || "non", email: c.email || "", outils: { alertes: { on: !!(c.outils || {}).alertes }, signalements: { on: !!(c.outils || {}).signalements }, mails: { on: !c.referent && !!(c.outils || {}).mails, interdit: !!c.referent } } }); return Object.assign(etat(c.nom + " est ajouté (démo)."), { nouveau: { id, nom: c.nom, code: "DEMO-NEW1" } }); }
+  if (c.action === "equipe_ajouter") { const id = Math.max(...EQ.personnes.map(x => x.id)) + 1; EQ.personnes.push({ id, nom: c.nom, actif: "oui", role: c.referent ? "referent" : "", agenda: c.agenda || "non", salles: c.salles || "non", email: c.email || "", outils: { alertes: { on: !!(c.outils || {}).alertes }, signalements: { on: !!(c.outils || {}).signalements }, mails: { on: !c.referent && !!(c.outils || {}).mails, interdit: !!c.referent }, equipe: { on: !c.referent && !!(c.outils || {}).equipe, interdit: !!c.referent } } }); return Object.assign(etat(c.nom + " est ajouté (démo)."), { nouveau: { id, nom: c.nom, code: "DEMO-NEW1" } }); }
   if (!p) return { ok: false, message: "La liste a changé." };
   if (c.action === "equipe_acces") return { ok: true, code: "DEMO-" + p.id + "XYZ" };
   if (c.action === "equipe_mail") return { ok: true, id: p.id, nom: p.nom, message: "Mail envoyé à " + c.a + " (démo : rien n'est parti)." };

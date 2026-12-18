@@ -52,6 +52,7 @@ function grille() {
     return `<tr${off ? ' class="off"' : ""}>${tete}${DATA.applis.agenda ? sel(p, "agenda", AG) : ""}${DATA.applis.salles ? sel(p, "salles", SA) : ""}`
       + cols.map(c => { const x = (p.outils || {})[c.id] || {}, k = p.id + "|" + c.id, v = ATT[k] ? ATT[k].on : x.on;
         if (x.interdit) return `<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>`;
+        if (c.id === "equipe" && p.moi) return `<td><input type="checkbox" checked disabled title="C'est vous : votre accès se règle dans la console"></td>`;
         return `<td${ATT[k] ? ' class="eq-modif"' : ""}><input type="checkbox" data-o="${c.id}" data-id="${p.id}"${v ? " checked" : ""}${x.fixe ? ' disabled title="Référent du chatbot (se change dans la console)"' : ""} aria-label="${esc(c.nom)} pour ${esc(p.nom)}"></td>`; }).join("") + `</tr>`;
   };
   const nb = Object.keys(ATT).length;
