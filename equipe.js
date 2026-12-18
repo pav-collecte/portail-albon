@@ -31,10 +31,13 @@ const garderAutre = v => { try { v ? localStorage.setItem(cleAutre(), v) : local
 const changer = v => { const a = lire(); if (a && v && a !== v) garderAutre(a); ecrire(v); };
 
 /* Code reçu dans l'adresse (#code=…) : gardé puis retiré de la barre d'adresse. */
+let OUVRIR = "";
 export function codeAdresse() {
   try {
     const u = new URL(location.href), h = new URLSearchParams(u.hash.replace(/^#/, "")), c = h.get("code");
-    if (!c) return; changer(c.trim().toUpperCase()); h.delete("code");
+    if (h.get("ouvrir")) { OUVRIR = h.get("ouvrir"); h.delete("ouvrir"); }   // 18/12 : « ouvrir=equipe » depuis le bouton de Collecte
+    if (c) { changer(c.trim().toUpperCase()); h.delete("code"); }
+    if (!c && !OUVRIR) return;
     const reste = h.toString(); history.replaceState(null, "", u.pathname + u.search + (reste ? "#" + reste : ""));
   } catch {}
 }
@@ -123,6 +126,7 @@ export async function afficher(el, porte) {
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
   const bge = el.querySelector("[data-equipe-gerer]");
   if (bge) bge.onclick = () => import("./equipe-gestion.js").then(m => m.ouvrir(CONF, code));
+  if (OUVRIR === "equipe") { OUVRIR = ""; if (bge) bge.click(); }
   const bq = el.querySelector("[data-quartier]");
   if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code, CONF));
   // Messagerie (15/12) : pastille rouge = messages non lus ; relue au retour sur l'appli et à la fermeture du fil.
