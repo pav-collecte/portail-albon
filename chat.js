@@ -78,6 +78,9 @@ export function ouvrir(conf, apresVu) {
   document.addEventListener("keydown", touche);
   champ.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } };
 
+  /* Téléphone : après l'envoi on ferme le clavier ; la réponse s'affiche à partir de son début (pas collée en bas). */
+  const tactile = matchMedia("(pointer: coarse)").matches;
+  const voir = b => { b.dataset.vu = "1"; requestAnimationFrame(() => { const h = fil.scrollTop + b.getBoundingClientRect().top - fil.getBoundingClientRect().top - 8; fil.scrollTop = h; }); };
   /* « ✉️ Écrire à la mairie » (clé en main) : toujours visible ; un appui = la saisie part directement à l'équipe, pas au chatbot. */
   const barre = d.querySelector("[data-ecrire]");
   let DIRECT = false;
@@ -147,7 +150,7 @@ export function ouvrir(conf, apresVu) {
       appelChat("avis", { id, utile }).catch(() => {});
     };
     z.appendChild(avis);
-    bulle.after(z); fil.scrollTop = fil.scrollHeight;
+    bulle.after(z); if (!bulle.dataset.vu) fil.scrollTop = fil.scrollHeight;
   };
   const alerteLocale = (z, t) => { const p = document.createElement("p"); p.className = "chat-erreur"; p.textContent = t; z.after(p); setTimeout(() => p.remove(), 6000); };
 
@@ -157,7 +160,7 @@ export function ouvrir(conf, apresVu) {
     fil.querySelectorAll(".chat-sugg").forEach(x => x.remove());
     const btn = f.querySelector("button");
     if (cle && DIRECT) {
-      champ.value = ""; ajouter("moi direct", esc(q)); btn.disabled = true;
+      champ.value = ""; ajouter("moi direct", esc(q)); btn.disabled = true; if (tactile) champ.blur();
       const att = ajouter("mairie attente", '<span class="cb-points" aria-hidden="true"><i></i><i></i><i></i></span><span>Envoi à la mairie…</span>');
       try {
         const j = await appelChat("ecrire", { message: q.slice(0, 1000) });
@@ -165,30 +168,31 @@ export function ouvrir(conf, apresVu) {
         att.className = "bulle mairie"; att.innerHTML = "✓ " + esc(j.message || "Message envoyé à la mairie. La réponse arrivera ici, dans l'appli.");
         mode(false);
       } catch (err) { att.className = "bulle mairie"; att.innerHTML = esc(err && err.serveur ? err.message : "Le message n'est pas parti. Réessayez dans un instant."); champ.value = q; }
-      btn.disabled = false; fil.scrollTop = fil.scrollHeight; champ.focus(); return;
+      btn.disabled = false; fil.scrollTop = fil.scrollHeight; if (!tactile) champ.focus(); return;
     }
     champ.value = ""; ajouter("moi", esc(q));
+    if (tactile) champ.blur();   // téléphone : le clavier se ferme, la réponse a toute la place
     btn.disabled = true;
     const att = ajouter("mairie attente", '<span class="cb-points" aria-hidden="true"><i></i><i></i><i></i></span><span data-att>Je cherche la réponse…</span>');
     const relance = setTimeout(() => { const t = att.querySelector("[data-att]"); if (t) t.textContent = "Je fouille le site de la mairie, encore un instant…"; }, 8000);
     try {
       if (cle) {
         const j = await appelChat("question", { message: q.slice(0, 500), historique: HIST.slice(-3) });
-        att.className = "bulle mairie"; att.innerHTML = rendu(j.reponse || "");
+        att.className = "bulle mairie"; att.innerHTML = rendu(j.reponse || ""); voir(att);
         HIST.push({ q: q.slice(0, 300), r: String(j.reponse || "").slice(0, 600) }); HIST = HIST.slice(-3);
         if (j.id) actions(att, j.id, !!j.transmettre);
       } else {
         const r = await fetch(CONF.chatbot.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: q.slice(0, 500), sessionId: SESSION }) });
         const j = await r.json().catch(() => null);
         if (!r.ok || !j || !j.reply) throw new Error();
-        att.className = "bulle mairie"; att.innerHTML = rendu(j.reply);
+        att.className = "bulle mairie"; att.innerHTML = rendu(j.reply); voir(att);
       }
     } catch (err) {
       att.className = "bulle mairie";
       att.innerHTML = esc(err && err.serveur ? err.message : "Désolé, je n'arrive pas à répondre pour le moment. Réessayez dans un instant ou contactez l'accueil de la mairie.");
     }
-    clearTimeout(relance); btn.disabled = false; fil.scrollTop = fil.scrollHeight; champ.focus();
+    clearTimeout(relance); btn.disabled = false; if (!att.dataset.vu) fil.scrollTop = fil.scrollHeight; if (!tactile) champ.focus();
   };
   document.documentElement.classList.add("modal-ouverte");
-  d.hidden = false; champ.focus();
+  d.hidden = false; if (!tactile) champ.focus();
 }

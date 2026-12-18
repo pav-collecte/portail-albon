@@ -147,7 +147,7 @@ button.tuile-outil { border: 0; text-align: left; font-family: inherit; cursor: 
 .chat { height: min(600px, 100%); padding: 0; overflow: hidden; gap: 0; }
 /* Fenêtre modale : le portail reste visible (assombri et flouté) autour, quelle que soit la taille de l'écran. */
 #chat { padding: max(28px, env(safe-area-inset-top, 0px)) 14px max(28px, env(safe-area-inset-bottom, 0px)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-#chat .feuille { max-width: 30rem; height: min(600px, 86%); animation: apparait .18s ease-out; }
+#chat .feuille { max-width: 30rem; height: min(720px, 90%); animation: apparait .18s ease-out; }
 @keyframes apparait { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #chat .feuille { animation: none; } }
 html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
@@ -551,6 +551,17 @@ html.clavier #fen-messages .feuille { height: 100%; }
  * de l'écran (--vv-haut / --vv-h posés par portail.js d'après visualViewport), et « Envoyer » reste collé en bas. */
 html.clavier .voile { top: var(--vv-haut, 0px); bottom: auto; height: var(--vv-h, 100%); padding-top: 8px; padding-bottom: 8px; }
 html.clavier #fen-signal .feuille, html.clavier #fen-signalements .feuille { height: 100%; }
+/* Chatbot, clavier ouvert : la fenêtre prend toute la partie visible, l'en-tête et le bas se font petits pour laisser lire la conversation. */
+html.clavier #chat .feuille { height: 100%; border-radius: 14px; }
+html.clavier #chat .chat-tete { padding: 6px 10px; gap: 8px; }
+html.clavier #chat .cb-avatar { width: 30px; height: 30px; font-size: 16px; box-shadow: none; }
+html.clavier #chat .chat-tete h2 { font-size: 15px; } html.clavier #chat .chat-tete small { display: none; }
+html.clavier #chat .chat-tete button { min-height: 38px; min-width: 38px; }
+html.clavier #chat .chat-note { display: none; }
+html.clavier #chat .cb-ecrire { padding: 4px 10px 0; } html.clavier #chat .cb-ecrire [data-direct] { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+html.clavier #chat .cb-ecrire.actif { padding-bottom: 4px; font-size: 13px; }
+html.clavier #chat .chat-saisie { padding: 6px 10px; }
+@media (max-height: 760px) { #chat .feuille { height: 94%; } }
 #fen-signal [data-envoyer] { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -8px 16px var(--bg); }
 #fen-signal .feuille, #fen-signalements .feuille { max-width: 30rem; height: min(780px, 94%); animation: apparait .18s ease-out; }
 .sg-tete { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 14px; padding: 10px; }
