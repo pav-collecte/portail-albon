@@ -35,7 +35,9 @@ const nomCommune = () => (DATA && DATA.commune) || (CONF.commune && (CONF.commun
 async function charger() {
   TITRE.textContent = "Gérer l'équipe";
   ZONE.innerHTML = `<p class="petit al-aide">Lecture de l'équipe…</p>`;
-  try { DATA = await appelEquipe("equipe_liste", { code: CODE }); }
+  // 18/12 : Google refuse parfois une lecture (quota) → un 2e essai automatique 4 s plus tard avant d'afficher l'erreur.
+  const lire = () => appelEquipe("equipe_liste", { code: CODE });
+  try { DATA = await lire().catch(async e => { if (!/satur|réessayez|minute/i.test(e.message)) throw e; ZONE.innerHTML = `<p class="petit al-aide">Google est un peu lent, nouvel essai…</p>`; await new Promise(r => setTimeout(r, 4000)); return lire(); }); }
   catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p><button type="button" class="eq-btn" data-re>Réessayer</button>`; ZONE.querySelector("[data-re]").onclick = charger; return; }
   grille();
 }
