@@ -49,7 +49,7 @@ export async function repondre({ action, code }) {
     const dates = p.droits.includes("agenda") ? [{ debut: bientot, titre: "Réunion travaux route de l'Argentelle" }, { debut: jour(3), titre: "Conseil municipal" }, { debut: jour(5).slice(0, 10), journee: true, titre: "Journée citoyenne" }, { debut: jour(8), titre: "Arbre de Noël de l'école" }] : [];
     const dates_tous = p.droits.includes("agenda") ? [{ debut: jour(1), titre: "Permanence du maire" }, { debut: jour(2), titre: "Commission travaux" }, dates[0]] : [];
     return Object.assign({ ok: true, dates, dates_tous,
-      salles_demandes: p.droits.includes("salles") ? 2 : 0, salles_derniere: p.droits.includes("salles") && /demande/.test(location.search) ? { id: "R-DEM", salle: "salle-mendes-crance", date: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10), debut: "14:00", recue: new Date(Date.now() - 3600000).toISOString(), objet: "Anniversaire" } : null, salles_prochaine: p.droits.includes("salles") ? { id: "R-DEMO", salle: "salle-mendes-crance", date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), debut: "18:00", fin: "23:00", objet: "Repas du club de foot" } : null, agenda_jour: p.droits.includes("agenda") ? 1 : 0 }, p);
+      salles_demandes: p.droits.includes("salles") ? 2 : 0, salles_derniere: p.droits.includes("salles") && /demande/.test(location.search) ? { id: "R-DEM", salle: "salle-mendes-crance", date: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10), debut: "14:00", recue: new Date(Date.now() - 3600000).toISOString(), objet: "Anniversaire" } : null, salles_prochaine: p.droits.includes("salles") ? { id: "R-DEMO", salle: "salle-mendes-crance", date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), debut: "18:00", fin: "23:00", objet: "Repas du club de foot" } : null, agenda_jour: p.droits.includes("agenda") ? 1 : 0, equipe_nb: p.droits.includes("equipe") ? { agents: 4, referents: 1, suspendus: 1 } : null }, p);
   }
   if (["alertes_liste", "alerte_publier", "alerte_terminer"].includes(action)) {
     if (!p || !p.droits.includes("alertes")) return { ok: false, message: "Les alertes ne sont pas ouvertes pour ce code." };
@@ -165,6 +165,7 @@ export async function repondreEquipe(c) {
   if (c.action === "equipe_acces") return { ok: true, code: "DEMO-" + p.id + "XYZ" };
   if (c.action === "equipe_mail") return { ok: true, id: p.id, nom: p.nom, message: "Mail envoyé à " + c.a + " (démo : rien n'est parti)." };
   if (c.action === "equipe_nouveau_code") return { ok: true, code: "DEMO-" + p.id + "NEW", message: "Nouveau code créé (démo)." };
+  if (c.action === "equipe_role") { p.role = c.admin ? "admin" : ""; return etat(p.nom + (c.admin ? " est administrateur terrain." : " n'est plus administrateur terrain.")); }
   if (c.action === "equipe_actif") { p.actif = c.actif ? "oui" : "non"; return etat(p.nom + (c.actif ? " a de nouveau accès." : " est suspendu.")); }
   if (c.action === "equipe_retirer") { EQ.personnes = EQ.personnes.filter(x => x !== p); return etat(p.nom + " est retiré (démo)."); }
   return { ok: false, message: "Action inconnue." };

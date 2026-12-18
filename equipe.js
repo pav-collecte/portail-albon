@@ -106,7 +106,7 @@ export async function afficher(el, porte) {
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
       + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${ICONES.question}</span><span>Questions des habitants via le chatbot</span></button>` : "")
       + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents quartiers</span></button>` : "")
-      + ((p.droits || []).includes("equipe") ? `<button type="button" class="tuile-outil" data-equipe-gerer><span class="pastille sombre">${ICONES.equipe}</span><span>Gérer l'équipe</span></button>` : "")
+      + ((p.droits || []).includes("equipe") ? `<button type="button" class="tuile-outil" data-equipe-gerer><span class="pastille sombre">${ICONES.equipe}</span><span>Gérer l'équipe${infoEquipe(p)}</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
@@ -177,6 +177,16 @@ export async function afficher(el, porte) {
 let JOUR_BRANCHE = false;
 const duJour = d => { const x = new Date(d); return !isNaN(x) && x.toDateString() === new Date().toDateString() ? x : null; };
 const hm = x => x.getHours() + " h " + String(x.getMinutes()).padStart(2, "0");
+/* Tuile « Gérer l'équipe » (18/12, sixtine) : nombre de personnes et dernière action faite sur ce téléphone, en petit. */
+function infoEquipe(p) {
+  const n = p.equipe_nb; let h = "";
+  if (n) h += `<small class="tuile-sous" title="Élus et agents · référents · suspendus">👤 ${n.agents}${n.referents ? " · ⭐ " + n.referents : ""}${n.suspendus ? " · ⏸ " + n.suspendus : ""}</small>`;
+  try {
+    const d = JSON.parse(localStorage.getItem("pav-portail-equipe-derniere-" + ((CONF.commune && CONF.commune.id) || "commune")) || "null");
+    if (d && d.txt && Date.now() - d.t < 30 * 864e5) { const t = new Date(d.t); h += `<small class="tuile-sous fin">${duJour(t) ? hm(t) : t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · ${esc(d.txt.replace(/\.$/, ""))}</small>`; }
+  } catch {}
+  return h;
+}
 async function nouveautesDuJour(code) {
   const z = document.getElementById("jour-bandeau"); if (!z) return;
   const sig = !!document.querySelector("[data-signalements]"), msgE = !!document.querySelector("[data-messagerie-equipe]"), qh = !!document.querySelector("[data-questions]");

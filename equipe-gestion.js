@@ -27,7 +27,9 @@ export function ouvrir(conf, code) {
   charger();
 }
 
-const dire = (t, g) => { const m = ZONE.querySelector("[data-msg]"); if (m) { m.className = "al-msg " + (g || "ok"); m.textContent = t; m.hidden = !t; } };
+/* Dernière action réussie, gardée sur ce téléphone pour la tuile « Gérer l'équipe » (18/12, sixtine). */
+const noterDerniere = t => { try { localStorage.setItem("pav-portail-equipe-derniere-" + ((CONF.commune && CONF.commune.id) || "commune"), JSON.stringify({ t: Date.now(), txt: t.replace(/^✓\s*/, "").replace(/\s*Les tuiles changent.*$/, "").slice(0, 90) })); } catch {} };
+const dire = (t, g) => { const m = ZONE.querySelector("[data-msg]"); if (m) { m.className = "al-msg " + (g || "ok"); m.textContent = t; m.hidden = !t; } if (g === "ok" && /^✓/.test(t || "")) noterDerniere(t); };
 const nomCommune = () => (DATA && DATA.commune) || (CONF.commune && (CONF.commune.nom || CONF.commune.id)) || "";
 
 async function charger() {
@@ -122,6 +124,7 @@ function fiche(id, info) {
     + `<h3 class="eq-h">Autres actions</h3>`
     + (p.moi ? `<p class="petit al-aide">C'est vous : votre code et votre accès se gèrent dans la console.</p>` :
       `<div class="eq-actions"><button type="button" class="eq-ligne" data-act="code">🔁 Nouveau code (téléphone perdu, départ…)</button>`
+      + (ref ? "" : `<button type="button" class="eq-ligne" data-act="role">${p.role === "admin" ? "🛡️ Retirer « administrateur terrain »" : "🛡️ Passer administrateur terrain"}</button>`)
       + `<button type="button" class="eq-ligne" data-act="actif">${off ? "▶️ Rendre l'accès" : "⏸ Suspendre (garde ses droits)"}</button>`
       + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`);
   if (info) dire(info[0], info[1]);
@@ -162,10 +165,11 @@ function fiche(id, info) {
   };
   ZONE.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
     const a = b.dataset.act;
-    if (a !== "actif" && b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = a === "code" ? "Toucher encore : l'ancien code ne marchera plus" : "Toucher encore pour retirer " + p.nom.split(" ")[0]; return; }
+    if (a !== "actif" && a !== "role" && b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = a === "code" ? "Toucher encore : l'ancien code ne marchera plus" : "Toucher encore pour retirer " + p.nom.split(" ")[0]; return; }
     b.disabled = true;
     try {
       if (a === "code") { const r = await appelEquipe("equipe_nouveau_code", { code: CODE, id: p.id, nom: p.nom }); return fiche(p.id, ["✓ " + r.message, "ok"]); }
+      if (a === "role") { DATA = await appelEquipe("equipe_role", { code: CODE, id: p.id, nom: p.nom, admin: p.role !== "admin" }); return fiche(p.id, ["✓ " + DATA.message, "ok"]); }
       if (a === "actif") { DATA = await appelEquipe("equipe_actif", { code: CODE, id: p.id, nom: p.nom, actif: off }); return fiche(p.id, ["✓ " + DATA.message, "ok"]); }
       DATA = await appelEquipe("equipe_retirer", { code: CODE, id: p.id, nom: p.nom }); ATT = {}; MSG = ["✓ " + DATA.message, "ok"]; grille();
     } catch (e) { b.disabled = false; dire(e.message, "ko"); }
