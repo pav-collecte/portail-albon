@@ -19,6 +19,8 @@ export const ICONES = {
   agenda: `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5" fill="#fff"/><path d="M3 7a2.5 2.5 0 0 1 2.5-2.5h13A2.5 2.5 0 0 1 21 7v3H3z" fill="#E5484D"/><rect x="7" y="2.5" width="2" height="4.2" rx="1" fill="#F4F1EA"/><rect x="15" y="2.5" width="2" height="4.2" rx="1" fill="#F4F1EA"/><circle cx="7.5" cy="13.6" r="1.4" fill="#2E9E5B"/><circle cx="12" cy="13.6" r="1.4" fill="#E8B000"/><circle cx="16.5" cy="13.6" r="1.4" fill="#2F80ED"/><circle cx="7.5" cy="17.6" r="1.4" fill="#9B51E0"/><circle cx="12" cy="17.6" r="1.4" fill="#F2994A"/><rect x="14.6" y="15.7" width="3.8" height="3.8" rx="1" fill="#E5484D"/></svg>`,
   /* Salle Mendès-France d'Albon : grand toit en pente qui avance, façade vitrée. */
   gestion: I('<path d="M1.5 12.5L16.5 5l6 4"/><path d="M4 11.3V20M21 8.3V20M1.5 20h21"/><path d="M10 8.3V20M14 7.2V20M18 6.5V20M10 13.5h11"/>'),
+  /* Gérer l'équipe (18/12) : deux personnes. */
+  equipe: I('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.6-.3 4.6 1.2 5.2 4.3"/>'),
   cadenas: I('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   actualites: I('<path d="M4 5h13v14a1.5 1.5 0 0 0 1.5 1.5H6A2 2 0 0 1 4 18.5z"/><path d="M17 9h3v9.5a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12.5h7M7 16h4"/>'),
   facebook: `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21z"/></svg>`,

@@ -151,6 +151,45 @@ button.tuile-outil { border: 0; text-align: left; font-family: inherit; cursor: 
 @keyframes apparait { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #chat .feuille { animation: none; } }
 html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
+/* Gérer l'équipe (18/12) */
+#fen-equipe .feuille { max-width: 40rem; height: min(760px, 94%); }
+.eq-zone { padding: 12px 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.eq-haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eq-btn { appearance: none; min-height: 44px; padding: 0 14px; border: 1px solid #D8DCD7; background: #fff; color: var(--ink); border-radius: 12px; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer; }
+.eq-btn.eq-plein { background: var(--brand); border-color: var(--brand); color: #fff; } .eq-btn[disabled] { opacity: .6; } .eq-large { width: 100%; min-height: 52px; font-size: 16px; margin-top: 8px; }
+.eq-table { overflow-x: auto; background: #fff; border: 1px solid #E3DED2; border-radius: 14px; }
+.eq-grille { border-collapse: collapse; width: 100%; font-size: 13px; }
+.eq-grille th { font: 600 11px system-ui, sans-serif; color: #5d6a66; padding: 8px 3px; text-align: center; }
+.eq-grille th:first-child, .eq-grille td:first-child { text-align: left; padding-left: 10px; position: sticky; left: 0; background: #fff; z-index: 1; max-width: 34vw; }
+.eq-grille td { padding: 6px 3px; border-top: 1px solid #EEE9DF; text-align: center; }
+.eq-grille select { font-size: 13px; padding: 4px 2px; border-radius: 8px; border: 1px solid #D8DCD7; background: #fff; color: var(--ink); min-height: 34px; }
+.eq-grille input[type=checkbox] { width: 22px; height: 22px; accent-color: #2E7D5B; }
+.eq-grille td.eq-modif, .eq-grille tr.ref td.eq-modif { background: #FFE98A; }
+.eq-grille tr.ref td, .eq-grille tr.ref td:first-child { background: #FFFCF0; } .eq-grille tr.off { opacity: .55; }
+.eq-grille td small { display: block; font-size: 11px; color: #8A4A12; } .eq-refexp { text-align: left !important; font-size: 12px; color: #5A4A1A; }
+.eq-grille tr.eq-sep td { background: #FFF6DA; font-weight: 700; font-size: 12px; color: #7a5a00; }
+.eq-nom { appearance: none; border: 0; background: none; padding: 6px 0; font-weight: 600; font-size: 14px; font-family: inherit; color: var(--ink); text-decoration: underline dotted; text-align: left; cursor: pointer; min-height: 36px; }
+.eq-barre { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 0 -12px; background: #FFF8D6; border-top: 1px solid #E8D27A; box-shadow: 0 -6px 14px rgba(0,0,0,.08); }
+.eq-barre[hidden] { display: none; } .eq-barre b { flex: 1; }
+.eq-retour { align-self: flex-start; appearance: none; border: 0; background: none; padding: 0; min-height: 40px; color: var(--brand); font-weight: 700; font-size: 15px; font-family: inherit; cursor: pointer; } .eq-h { margin: 6px 0 0; font-size: 16px; }
+.eq-carte { background: #fff; border: 1px solid #E3DED2; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.eq-off { color: #B3261E; font-weight: 700; }
+.eq-envoi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.eq-gros { appearance: none; border: 0; border-radius: 14px; min-height: 76px; background: var(--brand); color: #fff; font-weight: 700; font-size: 14px; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 22px; cursor: pointer; }
+.eq-mailf { display: grid; gap: 8px; margin-top: 10px; } .eq-mailf label { font-weight: 700; } .eq-mailf input { font: inherit; padding: 10px; border: 1px solid #C9C4B8; border-radius: 10px; color: #1A1F1C; background: #fff; } .eq-mailf .petit { margin: 0; }
+.eq-gros span { font-size: 14px; } .eq-gros.jaune { background: #E8B000; color: #1A1F1C; } .eq-gros[disabled] { opacity: .6; }
+.eq-qr { align-items: center; text-align: center; } .eq-qr svg { width: min(240px, 70vw); height: auto; background: #fff; }
+.eq-actions { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; }
+.eq-ligne { appearance: none; min-height: 48px; text-align: left; padding: 0 14px; border: 1px solid #D8DCD7; background: #fff; color: var(--ink); border-radius: 12px; font-weight: 600; font-size: 14px; font-family: inherit; cursor: pointer; }
+.eq-ligne.danger { color: #B3261E; border-color: #E7B8B4; }
+.eq-type { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.eq-type button { appearance: none; min-height: 56px; border: 1px solid #D8DCD7; background: #fff; color: var(--ink); border-radius: 14px; font-weight: 600; font-size: 14px; font-family: inherit; cursor: pointer; }
+.eq-type button[aria-pressed="true"] { border: 3px solid var(--brand); font-weight: 800; }
+.eq-form { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; }
+.eq-form label { font-weight: 600; font-size: 14px; margin-top: 6px; }
+.eq-form input:not([type=checkbox]), .eq-form select { min-height: 46px; border: 1px solid #D8DCD7; border-radius: 10px; padding: 0 12px; font-size: 16px; background: #fff; color: var(--ink); }
+.eq-outils { border: 1px solid #E3DED2; border-radius: 12px; padding: 8px 12px; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.eq-outils label { font-weight: 500; display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0; } .eq-outils input { width: 20px; height: 20px; }
 .chat-tete { background: var(--brand); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
 .chat-tete h2 { font-size: 16px; flex: 1; }
 .chat-tete button { appearance: none; border: 0; background: rgba(255,255,255,.14); color: #fff; border-radius: 10px; min-width: 44px; min-height: 44px; font-size: 20px; cursor: pointer; }
@@ -650,6 +689,12 @@ addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); windo
   <div class="feuille chat">
     <div class="chat-tete"><h2>Signalements</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
     <div class="actus-liste" data-zone></div>
+  </div>
+</div>
+<div class="voile" id="fen-equipe" hidden role="dialog" aria-modal="true" aria-label="Gérer l'équipe">
+  <div class="feuille chat eq-feuille">
+    <div class="chat-tete"><h2>Gérer l'équipe</h2><button type="button" data-fermer aria-label="Fermer">×</button></div>
+    <div class="actus-liste eq-zone" data-zone></div>
   </div>
 </div>
 <div class="voile" id="fen-chatbot" hidden role="dialog" aria-modal="true" aria-label="Questions posées au chatbot de la mairie (équipe)">

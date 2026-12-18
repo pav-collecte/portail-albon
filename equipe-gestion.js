@@ -1,0 +1,188 @@
+/* « Gérer l'équipe » (18/12, maquette validée par sixtine) : tuile de Mes outils réservée à l'administrateur de la commune
+ * (code admin commun, administrateur terrain ou Agenda admin : droit « equipe » donné par le serveur).
+ * Même grille « Qui a quoi » que la console : les changements passent en jaune et partent ensemble avec « Enregistrer ».
+ * Fiche d'une personne : envoyer son accès (e-mail, SMS, partage, QR à montrer), nouveau code, suspendre, retirer.
+ * Ajouter une personne : élu ou agent, ou référent de quartier (jamais « Mes mails » pour un référent).
+ * Serveur : webhook pav-equipe (serveur.js → appelEquipe). Les codes ne sont jamais dans la liste : demandés un par un pour l'envoi. */
+import { appelEquipe } from "./serveur.js";
+
+const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const AG = [["non", "Aucun"], ["oui", "Accès"], ["admin", "Admin"]], SA = [["non", "Aucun"], ["oui", "Consult."], ["gestion", "Gestion"]];
+let CONF = {}, CODE = "", FEN = null, ZONE = null, TITRE = null, DATA = null, ATT = {}, MSG = null;
+
+export function ouvrir(conf, code) {
+  CONF = conf; CODE = code; ATT = {}; DATA = null; MSG = null;
+  FEN = document.getElementById("fen-equipe"); ZONE = FEN.querySelector("[data-zone]"); TITRE = FEN.querySelector("h2");
+  const avant = document.activeElement;
+  const touche = e => { if (e.key === "Escape") fermer(); };
+  const fermer = () => {
+    if (Object.keys(ATT).length && !FEN.dataset.confirme) { FEN.dataset.confirme = "1"; dire("Vous avez des changements pas enregistrés : touchez encore × pour les abandonner.", "ko"); return; }
+    delete FEN.dataset.confirme; FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus();
+  };
+  FEN.querySelector("[data-fermer]").onclick = fermer;
+  FEN.onclick = e => { if (e.target === FEN) fermer(); };
+  document.addEventListener("keydown", touche);
+  FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
+  charger();
+}
+
+const dire = (t, g) => { const m = ZONE.querySelector("[data-msg]"); if (m) { m.className = "al-msg " + (g || "ok"); m.textContent = t; m.hidden = !t; } };
+const nomCommune = () => (DATA && DATA.commune) || (CONF.commune && (CONF.commune.nom || CONF.commune.id)) || "";
+
+async function charger() {
+  TITRE.textContent = "Gérer l'équipe";
+  ZONE.innerHTML = `<p class="petit al-aide">Lecture de l'équipe…</p>`;
+  try { DATA = await appelEquipe("equipe_liste", { code: CODE }); }
+  catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p><button type="button" class="eq-btn" data-re>Réessayer</button>`; ZONE.querySelector("[data-re]").onclick = charger; return; }
+  grille();
+}
+
+/* ── Grille « Qui a quoi » ── */
+function grille() {
+  TITRE.textContent = "L'équipe" + (nomCommune() ? " · " + nomCommune() : "");
+  const cols = DATA.cols || [], P = DATA.personnes || [];
+  const ag = P.filter(p => p.role !== "referent"), refs = P.filter(p => p.role === "referent");
+  const sel = (p, k, opts) => { const c = p.id + "|" + k, v = ATT[c] ? ATT[c].v : p[k];
+    return `<td${ATT[c] ? ' class="eq-modif"' : ""}><select data-k="${k}" data-id="${p.id}" aria-label="${k === "agenda" ? "Agenda" : "Salles"} de ${esc(p.nom)}">`
+      + opts.map(([x, l]) => `<option value="${x}"${x === v ? " selected" : ""}>${l}</option>`).join("") + `</select></td>`; };
+  const ligne = p => {
+    const off = p.actif === "non", ref = p.role === "referent";
+    const tete = `<td><button type="button" class="eq-nom" data-fiche="${p.id}">${ref ? "⭐ " : ""}${esc(p.nom)}${p.moi ? " (vous)" : ""}</button>${off ? '<small>⏸ suspendu</small>' : ref && p.quartier ? `<small>${esc(p.quartier)}</small>` : ""}</td>`;
+    if (ref) return `<tr class="ref${off ? " off" : ""}">${tete}<td colspan="${2 + cols.length}" class="eq-refexp">Espace référent (toujours) : signaler, son quartier, dialogue avec la mairie</td></tr>`;
+    return `<tr${off ? ' class="off"' : ""}>${tete}${DATA.applis.agenda ? sel(p, "agenda", AG) : ""}${DATA.applis.salles ? sel(p, "salles", SA) : ""}`
+      + cols.map(c => { const x = (p.outils || {})[c.id] || {}, k = p.id + "|" + c.id, v = ATT[k] ? ATT[k].on : x.on;
+        if (x.interdit) return `<td><input type="checkbox" disabled title="Jamais pour un référent de quartier"></td>`;
+        return `<td${ATT[k] ? ' class="eq-modif"' : ""}><input type="checkbox" data-o="${c.id}" data-id="${p.id}"${v ? " checked" : ""}${x.fixe ? ' disabled title="Référent du chatbot (se change dans la console)"' : ""} aria-label="${esc(c.nom)} pour ${esc(p.nom)}"></td>`; }).join("") + `</tr>`;
+  };
+  const nb = Object.keys(ATT).length;
+  ZONE.innerHTML = `<div class="eq-haut"><span class="petit">${P.length} personne${P.length > 1 ? "s" : ""}</span><button type="button" class="eq-btn eq-plein" data-ajouter>+ Ajouter</button></div>`
+    + `<p class="al-msg" data-msg hidden role="status"></p>`
+    + `<div class="eq-table"><table class="eq-grille"><thead><tr><th>Personne</th>${DATA.applis.agenda ? "<th>Agenda</th>" : ""}${DATA.applis.salles ? "<th>Salles</th>" : ""}${cols.map(c => `<th>${esc(c.nom)}</th>`).join("")}</tr></thead><tbody>`
+    + ag.map(ligne).join("") + (refs.length ? `<tr class="eq-sep"><td colspan="${3 + cols.length}">⭐ Référents de quartier (${refs.length})</td></tr>` + refs.map(ligne).join("") : "")
+    + `</tbody></table></div>`
+    + `<p class="petit al-aide">Touchez une case pour la changer : elle passe en jaune. Rien n'est enregistré avant « Enregistrer ». Touchez un nom pour envoyer son accès.</p>`
+    + `<div class="eq-barre" data-barre${nb ? "" : " hidden"}><b data-nb>${nb} changement${nb > 1 ? "s" : ""}</b><button type="button" class="eq-btn" data-annuler>Annuler</button><button type="button" class="eq-btn eq-plein" data-ok>Enregistrer</button></div>`;
+  if (MSG) { dire(MSG[0], MSG[1]); MSG = null; }
+  const barre = () => { const n = Object.keys(ATT).length, b = ZONE.querySelector("[data-barre]"); b.hidden = !n; b.querySelector("[data-nb]").textContent = n + (n > 1 ? " changements" : " changement"); delete FEN.dataset.confirme; };
+  ZONE.onchange = e => {
+    const x = e.target, id = +x.dataset.id; if (!id) return;
+    const p = P.find(y => y.id === id); if (!p) return;
+    if (x.dataset.k) { const c = id + "|" + x.dataset.k; if (x.value === p[x.dataset.k]) delete ATT[c]; else ATT[c] = { id, nom: p.nom, k: x.dataset.k, v: x.value }; x.closest("td").classList.toggle("eq-modif", !!ATT[c]); }
+    else if (x.dataset.o) { const c = id + "|" + x.dataset.o, avant = !!((p.outils || {})[x.dataset.o] || {}).on; if (x.checked === avant) delete ATT[c]; else ATT[c] = { id, nom: p.nom, o: x.dataset.o, on: x.checked }; x.closest("td").classList.toggle("eq-modif", !!ATT[c]); }
+    barre();
+  };
+  ZONE.querySelector("[data-ajouter]").onclick = () => ajouter();
+  ZONE.querySelectorAll("[data-fiche]").forEach(b => b.onclick = () => fiche(+b.dataset.fiche));
+  ZONE.querySelector("[data-annuler]").onclick = () => { ATT = {}; MSG = ["Changements annulés : rien n'a été enregistré.", "ok"]; grille(); };
+  ZONE.querySelector("[data-ok]").onclick = async e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = "Enregistrement…";
+    const par = {};
+    Object.values(ATT).forEach(x => { const c = par[x.id] = par[x.id] || { id: x.id, nom: x.nom }; if (x.k) c[x.k] = x.v; else (c.outils = c.outils || {})[x.o] = x.on; });
+    try { DATA = await appelEquipe("equipe_enregistrer", { code: CODE, changements: Object.values(par) }); ATT = {}; MSG = ["✓ " + (DATA.message || "Enregistré.") + " Les tuiles changent à la prochaine ouverture de l'appli.", "ok"]; }
+    catch (er) { MSG = [er.message + " Vos changements sont gardés en jaune.", "ko"]; }
+    grille();
+  };
+}
+
+/* ── Fiche : envoyer l'accès, nouveau code, suspendre, retirer ── */
+const adressePortail = code => location.origin + location.pathname.replace(/[^/]*$/, "") + "#code=" + encodeURIComponent(code);
+const texteAcces = (nom, lien) => `Bonjour ${String(nom || "").split(" ")[0]},\n\nVoici votre accès à l'appli de la mairie${nomCommune() ? " de " + nomCommune() : ""} : ${lien}\n\nOuvrez ce lien sur votre téléphone : vous êtes connecté tout de suite. Ensuite, ajoutez l'appli à votre écran d'accueil.\n\nGardez ce message pour vous : le lien contient votre code personnel.`;
+
+function fiche(id, info) {
+  const p = (DATA.personnes || []).find(x => x.id === id); if (!p) return grille();
+  TITRE.textContent = p.nom;
+  const cols = DATA.cols || [], ref = p.role === "referent", off = p.actif === "non";
+  const droits = ref ? ["⭐ Espace référent" + (p.quartier ? " · " + p.quartier : "")] : ["♻️ Collecte"].concat(
+    p.agenda !== "non" ? ["📅 Agenda" + (p.agenda === "admin" ? " admin" : "")] : [], p.salles !== "non" ? ["🏛️ Salles" + (p.salles === "gestion" ? " gestion" : "")] : [],
+    cols.filter(c => ((p.outils || {})[c.id] || {}).on).map(c => c.nom));
+  ZONE.innerHTML = `<button type="button" class="eq-retour" data-retour>‹ Toute l'équipe</button>`
+    + `<p class="al-msg" data-msg hidden role="status"></p>`
+    + `<div class="eq-carte"><div>${p.role === "admin" ? "<b>Administrateur terrain</b> · " : ""}${p.email ? esc(p.email) : '<span class="petit">Pas d’e-mail enregistré</span>'}</div><div class="petit">${droits.map(esc).join(" · ")}</div>${off ? '<div class="eq-off">⏸ Accès suspendu</div>' : ""}</div>`
+    + `<h3 class="eq-h">Envoyer son accès</h3>`
+    + `<div class="eq-envoi"><button type="button" class="eq-gros" data-env="mail">✉️<span>E-mail</span></button><button type="button" class="eq-gros" data-env="sms">💬<span>SMS</span></button><button type="button" class="eq-gros jaune" data-env="qr">▦<span>QR à montrer</span></button></div>`
+    + `<form data-mail hidden class="eq-carte eq-mailf"><label for="eq-a">E-mail de ${esc(p.nom.split(" ")[0])}</label><input id="eq-a" type="email" required maxlength="120" autocomplete="off" value="${esc(p.email || "")}"><button type="submit" class="eq-btn eq-plein eq-large">✉️ Envoyer le mail</button><p class="petit">Le mail part de la mairie, mis en forme comme depuis la console (bouton, code, signature). L'envoi est noté dans le journal.</p></form>`
+    + `<div data-qr hidden class="eq-carte eq-qr"></div>`
+    + `<h3 class="eq-h">Autres actions</h3>`
+    + (p.moi ? `<p class="petit al-aide">C'est vous : votre code et votre accès se gèrent dans la console.</p>` :
+      `<div class="eq-actions"><button type="button" class="eq-ligne" data-act="code">🔁 Nouveau code (téléphone perdu, départ…)</button>`
+      + `<button type="button" class="eq-ligne" data-act="actif">${off ? "▶️ Rendre l'accès" : "⏸ Suspendre (garde ses droits)"}</button>`
+      + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`);
+  if (info) dire(info[0], info[1]);
+  ZONE.querySelector("[data-retour]").onclick = () => grille();
+  const acces = async () => (await appelEquipe("equipe_acces", { code: CODE, id: p.id, nom: p.nom })).code;
+  ZONE.querySelectorAll("[data-env]").forEach(b => b.onclick = async () => {
+    const quoi = b.dataset.env;
+    if (quoi === "mail") {
+      const f = ZONE.querySelector("[data-mail]"); f.hidden = !f.hidden; ZONE.querySelector("[data-qr]").hidden = true;
+      if (!f.hidden) { f.scrollIntoView({ block: "nearest", behavior: "smooth" }); if (!f.querySelector("input").value) f.querySelector("input").focus(); }
+      return;
+    }
+    b.disabled = true;
+    try {
+      const c = await acces(), lien = adressePortail(c), txt = texteAcces(p.nom, lien), sujet = "Votre accès à l'appli de la mairie";
+      if (quoi === "sms") {
+        if (navigator.share && /android|iphone|ipad/i.test(navigator.userAgent)) { try { await navigator.share({ title: sujet, text: txt }); } catch {} }
+        else location.href = "sms:?&body=" + encodeURIComponent(txt);
+      } else {
+        const z = ZONE.querySelector("[data-qr]"); z.hidden = false;
+        z.innerHTML = `<svg data-svg role="img" aria-label="QR code de l'accès de ${esc(p.nom)}"></svg><p class="petit">${esc(p.nom.split(" ")[0])} le scanne avec son téléphone : l'appli s'ouvre déjà connectée. Le code n'est pas écrit en clair.</p>`;
+        const q = await import("./qr.js"); q.dessiner(z.querySelector("[data-svg]"), lien);
+        z.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    } catch (e) { dire(e.message, "ko"); }
+    b.disabled = false;
+  });
+  ZONE.querySelector("[data-mail]").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector("button"), a = f.querySelector("input").value.trim();
+    btn.disabled = true; btn.textContent = "Envoi…";
+    try {
+      const r = await appelEquipe("equipe_mail", { code: CODE, id: p.id, nom: p.nom, a, lien: adressePortail("").replace(/#.*$/, "") });
+      if (!p.email) p.email = a;
+      f.hidden = true; dire("✓ " + r.message, "ok");
+    } catch (er) { dire(er.message, "ko"); }
+    btn.disabled = false; btn.textContent = "✉️ Envoyer le mail";
+  };
+  ZONE.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+    const a = b.dataset.act;
+    if (a !== "actif" && b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = a === "code" ? "Toucher encore : l'ancien code ne marchera plus" : "Toucher encore pour retirer " + p.nom.split(" ")[0]; return; }
+    b.disabled = true;
+    try {
+      if (a === "code") { const r = await appelEquipe("equipe_nouveau_code", { code: CODE, id: p.id, nom: p.nom }); return fiche(p.id, ["✓ " + r.message, "ok"]); }
+      if (a === "actif") { DATA = await appelEquipe("equipe_actif", { code: CODE, id: p.id, nom: p.nom, actif: off }); return fiche(p.id, ["✓ " + DATA.message, "ok"]); }
+      DATA = await appelEquipe("equipe_retirer", { code: CODE, id: p.id, nom: p.nom }); ATT = {}; MSG = ["✓ " + DATA.message, "ok"]; grille();
+    } catch (e) { b.disabled = false; dire(e.message, "ko"); }
+  });
+}
+
+/* ── Ajouter une personne ── */
+function ajouter() {
+  TITRE.textContent = "Ajouter une personne";
+  const cols = DATA.cols || [];
+  let ref = false;
+  const dessiner = () => {
+    ZONE.innerHTML = `<button type="button" class="eq-retour" data-retour>‹ Toute l'équipe</button>`
+      + `<p class="al-msg" data-msg hidden role="status"></p>`
+      + `<div class="eq-type" role="group" aria-label="Type"><button type="button" data-t="0" aria-pressed="${!ref}">👤 Élu ou agent</button><button type="button" data-t="1" aria-pressed="${ref}">⭐ Référent de quartier</button></div>`
+      + `<form class="eq-form" data-f><label for="eq-nom">Prénom et nom</label><input id="eq-nom" name="nom" required maxlength="80" autocomplete="off">`
+      + `<label for="eq-mail">E-mail <span class="petit">(facultatif, pour lui envoyer l'accès)</span></label><input id="eq-mail" name="email" type="email" autocomplete="off">`
+      + (ref ? `<p class="petit al-aide">Un référent a toujours son Espace référent (signaler, son quartier, dialogue avec la mairie). Jamais « Mes mails ». Son quartier se règle dans la console.</p>`
+        : (DATA.applis.agenda ? `<label for="eq-ag">Agenda</label><select id="eq-ag" name="agenda">${AG.map(([v, l]) => `<option value="${v}"${v === "oui" ? " selected" : ""}>${l}</option>`).join("")}</select>` : "")
+        + (DATA.applis.salles ? `<label for="eq-sa">Salles</label><select id="eq-sa" name="salles">${SA.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>` : "")
+        + (cols.length ? `<fieldset class="eq-outils"><legend>Tuiles de Mes outils</legend>${cols.map(c => `<label><input type="checkbox" name="o-${c.id}"${c.id === "mails" ? " checked" : ""}> ${esc(c.nom)}</label>`).join("")}</fieldset>` : ""))
+      + `<button type="submit" class="eq-btn eq-plein eq-large">Ajouter</button></form>`;
+    ZONE.querySelector("[data-retour]").onclick = () => grille();
+    ZONE.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ref = b.dataset.t === "1"; dessiner(); });
+    const f = ZONE.querySelector("[data-f]");
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Ajout…";
+      const corps = { code: CODE, nom: f.nom.value.trim(), email: f.email.value.trim(), referent: ref };
+      if (!ref) { corps.agenda = f.agenda ? f.agenda.value : "non"; corps.salles = f.salles ? f.salles.value : "non"; corps.outils = {}; cols.forEach(c => { corps.outils[c.id] = !!(f["o-" + c.id] && f["o-" + c.id].checked); }); }
+      try { DATA = await appelEquipe("equipe_ajouter", corps); fiche(DATA.nouveau.id, ["✓ " + DATA.message + " Envoyez-lui maintenant son accès.", "ok"]); }
+      catch (er) { bt.disabled = false; bt.textContent = "Ajouter"; dire(er.message, "ko"); }
+    };
+    setTimeout(() => f.nom.focus(), 50);
+  };
+  dessiner();
+}

@@ -82,6 +82,7 @@ export async function afficher(el, porte) {
     el.hidden = true; porte.hidden = false; rubrique(false); return; }
   rubrique(true);
   const questions = (p.droits || []).includes("chatbot") && !!(CONF.chatbot && CONF.chatbot.cle);
+  const gerer = (p.droits || []).includes("equipe");
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
   // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
   const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Photographier les poubelles" }) : t);
@@ -95,13 +96,14 @@ export async function afficher(el, porte) {
     + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
       : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
-    + (outils.length || alertes || signal || quartier || questions || mails ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
+    + (outils.length || alertes || signal || quartier || questions || mails || gerer ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
       + (mails ? `<a class="tuile-outil" data-mails href="${esc(mails)}" target="_blank" rel="noopener" title="${esc(p.email || "Ma boîte mairie")}"><span class="pastille sombre">${ICONES.mails}</span><span>Mes mails</span></a>` : "")
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
       + (questions ? `<button type="button" class="tuile-outil" data-questions><span class="pastille sombre">${ICONES.question}</span><span>Questions des habitants via le chatbot</span></button>` : "")
       + (signal && CONF.signalements && CONF.signalements.referents !== false ? `<button type="button" class="tuile-outil" data-messagerie-equipe><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec les référents quartiers</span></button>` : "")
+      + ((p.droits || []).includes("equipe") ? `<button type="button" class="tuile-outil" data-equipe-gerer><span class="pastille sombre">${ICONES.equipe}</span><span>Gérer l'équipe</span></button>` : "")
       + (quartier ? `<button type="button" class="tuile-outil" data-quartier><span class="pastille sombre">${SIGNAL_ICO}</span><span>Incidents du quartier</span></button>`
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
@@ -119,6 +121,8 @@ export async function afficher(el, porte) {
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
+  const bge = el.querySelector("[data-equipe-gerer]");
+  if (bge) bge.onclick = () => import("./equipe-gestion.js").then(m => m.ouvrir(CONF, code));
   const bq = el.querySelector("[data-quartier]");
   if (bq) bq.onclick = () => import("./referent.js").then(m => m.ouvrir(code, CONF));
   // Messagerie (15/12) : pastille rouge = messages non lus ; relue au retour sur l'appli et à la fermeture du fil.
