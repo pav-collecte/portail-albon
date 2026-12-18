@@ -3,7 +3,7 @@
  * (Agenda) si la commune a l'Agenda et que la personne y a droit.
  * Le code est gardé sur l'appareil (cloisonné par commune) jusqu'à « Se déconnecter ». */
 import { ICONES, outilsVisibles, lienMails } from "./tuiles.js";
-import { appel, appelSignal } from "./serveur.js";
+import { appel, appelSignal, oublierLectures } from "./serveur.js";
 
 /* Tuile « Alertes » (droit « alertes » renvoyé par le serveur) : ouvre l'écran de l'équipe dans le portail. */
 const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>`;
@@ -111,7 +111,7 @@ export async function afficher(el, porte) {
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
-  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const jb = document.getElementById("jour-bandeau"); if (jb) jb.hidden = true; const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
+  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; oublierLectures(); const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const jb = document.getElementById("jour-bandeau"); if (jb) jb.hidden = true; const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
   // Accès référent de ce téléphone perdu (déconnexion avant le 15/12 au soir) : redemandé au serveur, gardé comme « autre ».
   if (!autre() && !quartier && !RETROUVE) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
   ERREUR = "";

@@ -4,18 +4,21 @@
  * Workflow « PAV — chatbot » (webhook pav-chatbot), actions équipe :
  *   questions_liste { code } → { a_traiter, pas_utiles, traitees, stats } · questions_compte { code } → { a_traiter, pas_utiles }
  *   question_repondre { code, id, reponse, ajouter } · question_ignorer { code, id } */
+import { memo } from "./serveur.js";
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let CONF = {}, CODE = "", FEN = null, ZONE = null, DATA = null, VUE = "a_traiter";
 
 export async function appelChat(conf, action, donnees = {}) {
   const c = conf.chatbot || {};
   if (!/^https:\/\//.test(c.endpoint || "")) throw new Error("Chatbot non réglé.");
-  const r = await fetch(c.endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(Object.assign({ action, commune: c.commune || (conf.commune && conf.commune.id) }, donnees)) });
-  const j = await r.json().catch(() => null);
-  if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
-  if (j.ok === false) throw new Error(j.message || "Demande refusée.");
-  return j;
+  const corps = Object.assign({ action, commune: c.commune || (conf.commune && conf.commune.id) }, donnees);
+  return memo(c.endpoint, corps, async () => {   // mémoire courte des lectures (serveur.js)
+    const r = await fetch(c.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+    const j = await r.json().catch(() => null);
+    if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+    if (j.ok === false) throw new Error(j.message || "Demande refusée.");
+    return j;
+  });
 }
 /* Pastille de la tuile : questions transmises à traiter. */
 export async function compter(conf, code) {

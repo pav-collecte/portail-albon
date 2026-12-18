@@ -11,16 +11,48 @@ let CONF = {}, DEMO = true;
 export function regler(conf, demo) { CONF = conf || {}; DEMO = !!demo; }
 export const enDemo = () => DEMO;
 
+/* Mémoire courte des lectures (18/12, saturation Google signalée par sixtine) : chaque ouverture de l'appli par l'équipe
+ * lisait le classeur une douzaine de fois (entrée, signalements ×2, messages, questions), et chaque passage
+ * Collecte → appli, « Nouvelle version » ou réouverture recommençait tout. Les lectures identiques faites dans les
+ * 45 s sont servies depuis cette mémoire (localStorage, pour que le passage Collecte → appli, qui ouvre une nouvelle
+ * fenêtre, en profite aussi ; les entrées périmées sont effacées), et deux demandes identiques en même temps n'en font
+ * qu'une. Toute écriture (n'importe quelle autre action) vide la mémoire. */
+const LECTURES = new Set(["portail_entrer", "portail_dates", "alertes_liste", "signalements_liste", "messages_conversations",
+  "questions_liste", "questions_compte", "equipe_liste", "referent_liste", "agent_contacts"]);
+const DUREE = 45000, EN_COURS = new Map(), PREFIXE = "pav-portail-lu-";
+function empreinte(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+function nettoyer(tout) {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith(PREFIXE)).forEach(k => {
+      let m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch {}
+      if (tout || !m || Date.now() - m.t >= DUREE) localStorage.removeItem(k);
+    });
+  } catch {}
+}
+export function oublierLectures() { EN_COURS.clear(); nettoyer(true); }
+nettoyer(false);
+export async function memo(url, corps, faire) {
+  if (!LECTURES.has(corps.action)) { oublierLectures(); return faire(); }
+  const cle = PREFIXE + empreinte(url + "|" + JSON.stringify(corps));
+  try { const m = JSON.parse(localStorage.getItem(cle) || "null"); if (m && Date.now() - m.t < DUREE) return m.j; } catch {}
+  if (EN_COURS.has(cle)) return EN_COURS.get(cle);
+  const p = (async () => { const j = await faire(); nettoyer(false); try { localStorage.setItem(cle, JSON.stringify({ t: Date.now(), j })); } catch {} return j; })();
+  EN_COURS.set(cle, p);
+  try { return await p; } finally { EN_COURS.delete(cle); }
+}
+
 export async function appel(action, donnees = {}) {
   const corps = Object.assign({ action, commune: CONF.commune && CONF.commune.id }, donnees);
   if (DEMO) return (await import("./mock.js")).repondre(corps);
   const url = CONF.portail && CONF.portail.endpoint;
   if (!url) throw new Error("Serveur non configuré.");
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
-  if (j.ok === false) throw new Error(j.message || "Demande refusée.");
-  return j;
+  return memo(url, corps, async () => {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+    if (j.ok === false) throw new Error(j.message || "Demande refusée.");
+    return j;
+  });
 }
 
 /* Signalements (habitants et équipe) : webhook à part (config.json → signalements.endpoint, workflow « PAV — signalements »).
@@ -31,13 +63,15 @@ export async function appelSignal(action, donnees = {}, progres) {
   if (DEMO) { if (progres) for (let i = 1; i <= 10; i++) { await new Promise(ok => setTimeout(ok, 120)); progres(i / 10); } return (await import("./mock.js")).repondreSignal(corps); }
   const url = CONF.signalements && CONF.signalements.endpoint;
   if (!url) { const e = new Error("Signalements non ouverts dans cette commune."); e.definitif = true; throw e; }
-  let r;
-  try { r = progres ? await envoiSuivi(url, JSON.stringify(corps), progres) : await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
-  catch { throw new Error("Pas de réseau."); }
-  const j = await r.json().catch(() => null);
-  if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
-  if (!r.ok || j.ok === false) { const e = new Error(j.message || "Demande refusée."); e.definitif = r.status < 500; throw e; }
-  return j;
+  return memo(url, corps, async () => {
+    let r;
+    try { r = progres ? await envoiSuivi(url, JSON.stringify(corps), progres) : await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
+    catch { throw new Error("Pas de réseau."); }
+    const j = await r.json().catch(() => null);
+    if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+    if (!r.ok || j.ok === false) { const e = new Error(j.message || "Demande refusée."); e.definitif = r.status < 500; throw e; }
+    return j;
+  });
 }
 
 /* Envoi avec suivi de progression (fetch ne le donne pas) : réponse au même format que fetch (ok, status, json()). */
@@ -59,11 +93,13 @@ export async function appelEquipe(action, donnees = {}) {
   if (DEMO) return (await import("./mock.js")).repondreEquipe(corps);
   const url = String((CONF.portail && CONF.portail.endpoint) || "").replace(/pav-portail(\/?)$/, "pav-equipe$1");
   if (!/pav-equipe\/?$/.test(url)) throw new Error("Serveur non configuré.");
-  let r;
-  try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
-  catch { throw new Error("Pas de réseau : réessayez dans un instant."); }
-  const j = await r.json().catch(() => null);
-  if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
-  if (j.ok === false) throw new Error(j.message || "Demande refusée.");
-  return j;
+  return memo(url, corps, async () => {
+    let r;
+    try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
+    catch { throw new Error("Pas de réseau : réessayez dans un instant."); }
+    const j = await r.json().catch(() => null);
+    if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+    if (j.ok === false) throw new Error(j.message || "Demande refusée.");
+    return j;
+  });
 }
