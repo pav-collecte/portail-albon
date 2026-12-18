@@ -425,11 +425,22 @@
     c.getContext("2d").drawImage(canvas, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", .72);
   }
+  /* html2canvas ne lit pas les couleurs « color(srgb …) » (color-mix des feuilles de style) : dans la copie
+     de la page, on les réécrit en rgba avant la capture (sinon pas de capture dans Collecte, 18/12). */
+  function couleursSimples(doc) {
+    var vue = doc.defaultView, props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "outline-color", "text-decoration-color", "fill", "stroke", "box-shadow", "background-image"];
+    var conv = function (v) { return v.replace(/color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)/g, function (m, r, g, b, a) { var k = function (x) { return Math.round(Math.max(0, Math.min(1, +x)) * 255); }; return "rgba(" + k(r) + "," + k(g) + "," + k(b) + "," + (a === undefined ? 1 : +a) + ")"; })
+      .replace(/(?:oklch|oklab|lab|lch|color)\([^)]*\)/g, "rgba(0,0,0,0)"); };
+    Array.prototype.forEach.call(doc.querySelectorAll("*"), function (el) {
+      var cs = vue.getComputedStyle(el);
+      props.forEach(function (p) { var v = cs.getPropertyValue(p); if (v && /(color|oklch|oklab|lab|lch)\(/.test(v)) el.style.setProperty(p, p === "background-image" ? "none" : conv(v), "important"); });
+    });
+  }
   function prendreCapture() {
     CAPTURE = null;
     CAPTURE_EN_COURS = chargerH2C().then(function (h2c) {
       return h2c(document.body, { x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight, scale: Math.min(2, window.devicePixelRatio || 1),
-        useCORS: true, logging: false, backgroundColor: getComputedStyle(document.body).backgroundColor || "#fff",
+        useCORS: true, logging: false, onclone: couleursSimples, backgroundColor: getComputedStyle(document.body).backgroundColor || "#fff",
         ignoreElements: function (el) { return el.classList && (el.classList.contains("pav-avis-tab") || el.classList.contains("pav-avis-fond") || el.classList.contains("pav-astuce") || el.classList.contains("pav-avis-bulle")); } });
     }).then(function (c) { CAPTURE = reduireImage(c, 1280); return CAPTURE; }).catch(function () { return null; });
   }
