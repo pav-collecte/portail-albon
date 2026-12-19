@@ -512,7 +512,7 @@ const blocInvitation = (sansMeteo) => `<div class="sg-ref"><p><span aria-hidden=
   <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>
   ${lienMeteo() && !sansMeteo ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
-    <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
+    <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" enterkeyhint="send" placeholder="Ex. Camille" required></label>
     <p class="al-msg ko" data-rmsg hidden></p>
     <button type="submit" class="al-publier">Devenir référent</button>
     <p class="petit al-aide">${CONF.signalements && CONF.signalements.referents_valider === true ? "La mairie valide, puis votre accès s'ouvre tout seul dans cette appli (🔔)." : "Votre accès s'ouvre tout de suite dans cette appli."} Seul votre prénom est gardé, effacé si vous arrêtez.</p></form></div>`;
@@ -521,6 +521,10 @@ function brancherInvitation(lieu) {
   brancherMeteo(); lieu = lieu || {};
   const f = ZONE.querySelector("[data-ref-form]"); if (!f) return;
   const msg = f.querySelector("[data-rmsg]"), dire = t => { msg.hidden = !t; msg.textContent = t || ""; };
+  // Clavier ouvert (19/12, sixtine : « on ne voit pas » le bouton) : on remonte le formulaire pour garder « Devenir référent » visible.
+  const voirBouton = () => setTimeout(() => { const bt = f.querySelector("[type=submit]"); if (bt) bt.scrollIntoView({ block: "end", behavior: "smooth" }); }, 350);
+  f.prenom.addEventListener("focus", voirBouton);
+  if (window.visualViewport) visualViewport.addEventListener("resize", () => { if (document.activeElement === f.prenom) voirBouton(); });
   f.onsubmit = async e => {
     e.preventDefault(); debloquerSon();
     const prenom = f.prenom.value.trim();
@@ -659,6 +663,8 @@ export function devenirReferent(conf) {
   }
   ZONE.innerHTML = blocInvitation(true); brancherInvitation({});
   const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) setTimeout(() => i.focus(), 250);
+  // Place sous le formulaire : le bouton peut remonter au-dessus du clavier.
+  ZONE.insertAdjacentHTML("beforeend", '<div aria-hidden="true" style="height:45vh"></div>');
 }
 /* Raccourci ?ouvrir=signaler : le navigateur exige un appui pour ouvrir l'appareil photo. */
 export function depart(conf) {
