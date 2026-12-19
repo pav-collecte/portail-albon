@@ -510,7 +510,7 @@ function inviter() { return !AGENT && referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
 const blocInvitation = (sansMeteo) => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>
-  <p class="sg-jeu">🏆 <b>Et jouez au challenge du mois</b> : chaque photo rapporte des points, avec un pseudo et sa mascotte. Le podium est remis à zéro chaque mois, le champion est fêté le 1er.</p>
+  <p class="sg-jeu">🏆 <b>Et jouez au challenge du mois</b> : chaque photo rapporte des points, avec un pseudo et sa mascotte. Le podium repart à zéro chaque mois.</p>
   ${lienMeteo() && !sansMeteo ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" enterkeyhint="send" placeholder="Ex. Camille" required></label>
