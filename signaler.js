@@ -503,7 +503,8 @@ const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" 
 // Pas d'invitation si une demande est déjà partie de ce téléphone ou si la personne est déjà référent (repère posé par equipe.js).
 // Un élu ou un agent connecté la voit aussi (pour essayer, ou pour devenir référent de son propre quartier).
 // Mode test réglé dans la console : l'invitation revient toujours (on peut redemander pendant les essais).
-const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (CONF.signalements.referents_test === true || (() => { try { return !localStorage.getItem(cleRef()); } catch { return true; } })());
+// Après un refus (« refuse »), l'invitation revient : seuls une demande en attente (date) ou un accès de référent la retirent (19/12).
+const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referents !== false) && (CONF.signalements.referents_test === true || (() => { try { const v = localStorage.getItem(cleRef()); return !v || v === "refuse"; } catch { return true; } })());
 // Invitation après CHAQUE signalement, quelle que soit la catégorie (15/12 soir, sixtine).
 function inviter() { return !AGENT && referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
