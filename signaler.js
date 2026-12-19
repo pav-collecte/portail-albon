@@ -507,9 +507,9 @@ const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referen
 // Invitation après CHAQUE signalement, quelle que soit la catégorie (15/12 soir, sixtine).
 function inviter() { return !AGENT && referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
-const blocInvitation = () => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
+const blocInvitation = (sansMeteo) => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>
-  ${lienMeteo() ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
+  ${lienMeteo() && !sansMeteo ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
     <p class="al-msg ko" data-rmsg hidden></p>
@@ -629,6 +629,20 @@ async function liste() {
   } catch (e) { dessiner(e.message); }
 }
 
+/* Lien ?ouvrir=referent (encart « Devenez référent » de la météo des points de tri, 19/12) :
+   l'invitation seule, prénom prêt à saisir. Demande déjà partie ou déjà référent : on le dit. */
+export function devenirReferent(conf) {
+  CONF = conf || CONF; fenetre(); titre("Devenir référent de mon quartier");
+  if (!(CONF.signalements && CONF.signalements.referents !== false)) {
+    ZONE.innerHTML = `<div class="sg-merci"><p>La mairie ne prend pas de nouveaux référents par l'appli pour le moment. Vous pouvez la contacter directement.</p></div>`; return;
+  }
+  if (!referentsOuverts()) {
+    let v = ""; try { v = localStorage.getItem(cleRef()) || ""; } catch {}
+    ZONE.innerHTML = `<div class="sg-merci"><p>${v === "referent" ? "Vous êtes déjà référent : vos outils sont dans « Mes outils »." : "Votre demande est bien partie. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli (🔔)."}</p></div>`; return;
+  }
+  ZONE.innerHTML = blocInvitation(true); brancherInvitation({});
+  const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) setTimeout(() => i.focus(), 250);
+}
 /* Raccourci ?ouvrir=signaler : le navigateur exige un appui pour ouvrir l'appareil photo. */
 export function depart(conf) {
   CONF = conf || CONF; fenetre(); titre("Signaler un problème");
