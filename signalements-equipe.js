@@ -154,7 +154,7 @@ function ficheClose(s) {
   ro.onclick = async () => {
     if (ro.dataset.sur !== "1") { ro.dataset.sur = "1"; ro.textContent = "Confirmer : remettre « Pris en charge »"; return; }
     ro.disabled = true; ro.textContent = "Envoi…";
-    try { const r = await appelSignal("signalement_maj", { code: CODE, id: s.id, etat: "encours", message: "Nous reprenons votre signalement." }); charger(null, r.message || "Signalement rouvert."); }
+    try { const r = await appelSignal("signalement_maj", { code: CODE, id: s.id, etat: "encours", message: "Nous reprenons votre signalement." }); dispatchEvent(new Event("pav-signalements")); charger(null, r.message || "Signalement rouvert."); }
     catch (e) { err.hidden = false; err.textContent = e.message; ro.disabled = false; ro.textContent = "Rouvrir ce signalement"; }
   };
   ZONE.scrollTop = 0;
@@ -186,7 +186,7 @@ function fiche(s) {
   appelSignal("signalement_photo", { code: CODE, id: s.id }).then(r => { if (r.photo) { const im = ZONE.querySelector("[data-photo]"); if (im) im.src = r.photo; } }).catch(() => {});
   const changer = async (etat, extra, bouton) => {
     err.hidden = true; const t = bouton && bouton.textContent; if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
-    try { const r = await appelSignal("signalement_maj", Object.assign({ code: CODE, id: s.id, etat, message: mot.value.trim() }, extra || {})); charger(null, r.message || "Enregistré : l'habitant est prévenu."); }
+    try { const r = await appelSignal("signalement_maj", Object.assign({ code: CODE, id: s.id, etat, message: mot.value.trim() }, extra || {})); dispatchEvent(new Event("pav-signalements")); charger(null, r.message || "Enregistré : l'habitant est prévenu."); }
     catch (e) { if (bouton) { bouton.disabled = false; bouton.textContent = t; } err.hidden = false; err.textContent = e.message; }
   };
   ZONE.querySelectorAll("[data-etat]").forEach(b => b.onclick = () => {

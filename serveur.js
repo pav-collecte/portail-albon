@@ -29,14 +29,18 @@ function nettoyer(tout) {
     });
   } catch {}
 }
-export function oublierLectures() { EN_COURS.clear(); nettoyer(true); }
+// GEN change à chaque écriture : une lecture partie AVANT (ou pendant) une écriture ne garde pas son résultat en mémoire,
+// sinon la pastille revenait à l'ancien nombre après « Traité » (19/12, sixtine : il fallait recharger la page).
+let GEN = 0;
+export function oublierLectures() { GEN++; EN_COURS.clear(); nettoyer(true); }
 nettoyer(false);
 export async function memo(url, corps, faire) {
-  if (!LECTURES.has(corps.action)) { oublierLectures(); return faire(); }
+  if (!LECTURES.has(corps.action)) { oublierLectures(); try { return await faire(); } finally { oublierLectures(); } }
   const cle = PREFIXE + empreinte(url + "|" + JSON.stringify(corps));
   try { const m = JSON.parse(localStorage.getItem(cle) || "null"); if (m && Date.now() - m.t < DUREE) return m.j; } catch {}
   if (EN_COURS.has(cle)) return EN_COURS.get(cle);
-  const p = (async () => { const j = await faire(); nettoyer(false); try { localStorage.setItem(cle, JSON.stringify({ t: Date.now(), j })); } catch {} return j; })();
+  const gen = GEN;
+  const p = (async () => { const j = await faire(); nettoyer(false); if (gen === GEN) try { localStorage.setItem(cle, JSON.stringify({ t: Date.now(), j })); } catch {} return j; })();
   EN_COURS.set(cle, p);
   try { return await p; } finally { EN_COURS.delete(cle); }
 }
