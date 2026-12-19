@@ -510,6 +510,7 @@ function inviter() { return !AGENT && referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
 const blocInvitation = (sansMeteo) => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
   <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>
+  <p class="sg-jeu">🏆 <b>Et jouez au challenge du mois</b> : chaque photo rapporte des points, avec un pseudo et sa mascotte. Le podium est remis à zéro chaque mois, le champion est fêté le 1er.</p>
   ${lienMeteo() && !sansMeteo ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" enterkeyhint="send" placeholder="Ex. Camille" required></label>
@@ -550,7 +551,7 @@ function accesReferent(code, bloc, nom) {
   dispatchEvent(new CustomEvent("pav-code"));
   const nomBouton = CONF.tuiles && CONF.tuiles.collecte_referent || "Photographier les poubelles";
   bloc.innerHTML = `<p><b>🎉 Bienvenue ${esc(nom)}, vous êtes référent de votre quartier !</b></p>
-    <p>Votre bouton, c'est <b>📷 « ${esc(nomBouton)} »</b>, dans <b>« Mes outils »</b> en haut de l'appli. Touchez-le quand vous passez devant un point de tri : votre photo met à jour la météo des poubelles.</p>
+    <p>Votre bouton, c'est <b>📷 « ${esc(nomBouton)} »</b>, dans <b>« Mes outils »</b> en haut de l'appli. Touchez-le quand vous passez devant un point de tri : votre photo met à jour la météo des poubelles et vous rapporte des points au 🏆 challenge du mois.</p>
     <button type="button" class="al-publier" data-montrer>👆 Me montrer mon bouton</button>`;
   bloc.querySelector("[data-montrer]").onclick = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); dispatchEvent(new CustomEvent("pav-montrer-bouton-ref")); };
 }
