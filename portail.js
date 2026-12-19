@@ -162,7 +162,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-af55fd1";
+const VERSION = "pilote-673e6bd";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
@@ -234,6 +234,10 @@ function brancherSignaler(conf, ouvrir) {
   const verifier = () => signaler.verifier(conf).then(mes).catch(() => {});
   verifier();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifier(); });
+  // 🔔 sans attendre (19/12, sixtine) : toutes les 30 s tant que l'appli est à l'écran (seulement s'il reste un signalement en cours),
+  // et aussitôt après un changement fait sur ce téléphone.
+  setInterval(() => { if (!document.hidden) verifier(); }, 30000);
+  addEventListener("pav-signalements", () => setTimeout(verifier, 500));
   // Accès de référent arrivé tout seul : « Mes outils » s'ouvre sans rechargement.
   addEventListener("pav-code", () => equipe.afficher(document.getElementById("outils"), document.getElementById("porte")));
   signaler.preparer(conf).then(mes).catch(() => {});

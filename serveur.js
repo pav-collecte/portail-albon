@@ -64,7 +64,15 @@ export async function appel(action, donnees = {}) {
 /* Signalements (habitants et équipe) : webhook à part (config.json → signalements.endpoint, workflow « PAV — signalements »).
  * Erreur « definitif » = le serveur a répondu non (pas la peine de réessayer) ; sinon = pas de réseau (le signalement attend). */
 // progres (facultatif) : appelé avec la part envoyée (0 à 1) pendant l'envoi de la photo (jauge, 15/12).
+// Changement de signalement réussi (19/12, sixtine : « tout de suite la pastille… et le bandeau avec la cloche ») :
+// pastilles de l'équipe et « Mes signalements » relus aussitôt sur ce téléphone (événement « pav-signalements »).
+const SIG_CHANGE = new Set(["signalement_envoyer", "agent_traiter", "signalement_maj", "referent_decider"]);
 export async function appelSignal(action, donnees = {}, progres) {
+  const r = await appelSignalBrut(action, donnees, progres);
+  if (SIG_CHANGE.has(action) && !(r && r.ok === false)) setTimeout(() => { try { dispatchEvent(new Event("pav-signalements")); } catch {} }, 0);
+  return r;
+}
+async function appelSignalBrut(action, donnees = {}, progres) {
   const corps = Object.assign({ action, commune: CONF.commune && CONF.commune.id }, donnees);
   if (DEMO) { if (progres) for (let i = 1; i <= 10; i++) { await new Promise(ok => setTimeout(ok, 120)); progres(i / 10); } return (await import("./mock.js")).repondreSignal(corps); }
   const url = CONF.signalements && CONF.signalements.endpoint;

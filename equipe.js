@@ -159,8 +159,10 @@ export async function afficher(el, porte) {
     compteSignal(bs, code);
     if (!COMPTE_BRANCHE) {   // relu au retour sur l'appli et après chaque changement dans l'écran Signalements
       COMPTE_BRANCHE = true;
-      const relire = () => { const b = document.querySelector("[data-signalements]"); if (b && !document.hidden && lire()) compteSignal(b, lire()); };
+      const relire = frais => { const b = document.querySelector("[data-signalements]"); if (b && !document.hidden && lire()) compteSignal(b, lire(), frais === true); };
       document.addEventListener("visibilitychange", relire); addEventListener("pav-signalements", relire); addEventListener("pav-messages", relire);
+      // Toutes les 30 s tant que l'appli est à l'écran (19/12, sixtine) : un nouveau signalement envoyé ailleurs allume la pastille.
+      setInterval(() => relire(true), 30000);
     }
   }
   if (SIGNAL_DEMANDE && signal) { const id = SIGNAL_DEMANDE; SIGNAL_DEMANDE = ""; import("./signalements-equipe.js").then(m => m.ouvrir(code, id)); }
@@ -366,8 +368,9 @@ function poserCompte(b, n, lib) {
   if (!s) { s = document.createElement("span"); s.className = "sg-compte"; b.querySelector(".pastille").appendChild(s); }
   s.textContent = n > 99 ? "99+" : String(n); b.setAttribute("aria-label", lib + " : " + n + " à traiter");
 }
-async function compteSignal(bouton, code) {
-  let r; try { r = await appelSignal("signalements_liste", { code, compte: true }); } catch { return; }
+async function compteSignal(bouton, code, frais) {
+  // « frais » : relecture périodique, sans la mémoire de 45 s (clé différente à chaque passage de 30 s).
+  let r; try { r = await appelSignal("signalements_liste", Object.assign({ code, compte: true }, frais ? { t: Math.floor(Date.now() / 30000) } : {})); } catch { return; }
   const bme = document.querySelector("[data-messagerie-equipe]");
   if (bme) import("./messagerie.js").then(m => m.pastille(bme, r.messages || 0, "Dialogue avec les référents quartiers"));
   let p = bouton.querySelector(".sg-compte");
