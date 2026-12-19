@@ -68,7 +68,11 @@ function placer(el, enTete) {
   if (enTete) tete.before(el); else PLACE.before(el);
 }
 
+// Redessin de « Mes outils » après un changement dans « Gérer l'équipe » (droits ou tuiles de la personne connectée).
+let DERNIER = null, ECOUTE_EQ = false;
 export async function afficher(el, porte) {
+  DERNIER = { el, porte };
+  if (!ECOUTE_EQ) { ECOUTE_EQ = true; window.addEventListener("pav-equipe-change", () => { if (DERNIER && lire()) { oublierLectures(); afficher(DERNIER.el, DERNIER.porte); } }); }
   const code = lire();
   if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
     if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = SIGNAL_DEMANDE === "referents" ? "Saisissez votre code pour voir les demandes de référent." : "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }

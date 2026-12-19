@@ -99,7 +99,7 @@ function grille() {
     const b = e.currentTarget; b.disabled = true; b.textContent = "Enregistrement…";
     const par = {};
     Object.values(ATT).forEach(x => { const c = par[x.id] = par[x.id] || { id: x.id, nom: x.nom }; if (x.k) c[x.k] = x.v; else (c.outils = c.outils || {})[x.o] = x.on; });
-    try { DATA = await appelEquipe("equipe_enregistrer", { code: CODE, changements: Object.values(par) }); ATT = {}; MSG = ["✓ " + (DATA.message || "Enregistré.") + " Les tuiles changent à la prochaine ouverture de l'appli.", "ok"]; }
+    try { DATA = await appelEquipe("equipe_enregistrer", { code: CODE, changements: Object.values(par) }); ATT = {}; MSG = ["✓ " + (DATA.message || "Enregistré.") + " Vos propres tuiles sont déjà à jour ; les autres personnes les verront à leur prochaine ouverture de l'appli.", "ok"]; }
     catch (er) { MSG = [er.message + " Vos changements sont gardés en jaune.", "ko"]; }
     grille();
   };

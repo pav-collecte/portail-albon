@@ -170,6 +170,7 @@
     portailEquipe: [
       "Vos outils sont dans « Mes outils » : chaque tuile ouvre l'appli déjà connectée avec votre code, sans le retaper.",
       "« Mes prochaines dates » : l'interrupteur Moi / Tous passe de vos rendez-vous à tout l'agenda de la mairie.",
+      "« Gérer l'équipe » : un changement sur vos propres droits ou tuiles s'affiche tout de suite ; les autres le voient à leur prochaine ouverture de l'appli.",
       "Les pastilles sur les tuiles comptent ce qui vous attend : demandes de salle à valider, rendez-vous du jour, signalements.",
       "Rangez aussi les tuiles de Mes outils : appui long sur une tuile, puis glissez-la.",
       "Deux accès sur le même téléphone (élu et référent par exemple) ? « Basculer » passe de l'un à l'autre.",
