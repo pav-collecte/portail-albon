@@ -12,7 +12,7 @@ export const CATEGORIES = [
   { id: "route", nom: "Route, trottoir" }, { id: "eclairage", nom: "Éclairage" }, { id: "depot", nom: "Dépôt sauvage" },
   { id: "tri", nom: "Poubelles" }, { id: "vegetation", nom: "Arbre, végétation" }, { id: "autre", nom: "Autre" },
 ];
-export const ETATS = { attente: "Pas encore parti", recu: "Reçu", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos", annule: "Annulé", retire: "Envoi retiré" };
+export const ETATS = { attente: "Pas encore parti", recu: "Reçu", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos", annule: "Annulé", retire: "Envoi retiré", efface: "Retiré par la mairie" };
 
 /* ── Sons, comme Collecte : deux notes montantes + courte vibration quand c'est parti ; trois notes basses + longue
  * vibration si c'est gardé faute de réseau ; deux notes descendantes si refusé. Le navigateur n'autorise le son qu'après
@@ -572,7 +572,7 @@ function voirMeteo() {
 }
 /* ── Mes signalements : gardés sur ce téléphone, état relu sur le serveur ── */
 // Terminés = plus rien à attendre de la mairie : effaçables de l'historique du téléphone (demande de sixtine du 15/12).
-const finis = s => ["regle", "refuse", "transmis", "annule", "retire"].includes(s.etat);
+const finis = s => ["regle", "refuse", "transmis", "annule", "retire", "efface"].includes(s.etat);
 /* ── Notifications dans l'appli (15/12, sixtine : « un symbole de notification », pas d'e-mail ni d'écran RGPD) ──
  * À l'ouverture et au retour sur l'appli : état des signalements en cours (ceux qui ont bougé sont marqués « nouveau »)
  * et, si une demande de référent attend, sa réponse. Acceptée → le code est gardé et « Mes outils » s'ouvre tout seul. */
@@ -595,6 +595,12 @@ export async function verifier(conf) {
   if (ids.length) try {
     const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
     (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s && x.etat && x.etat !== s.etat) { Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "" }); s.nouveau = true; } });
+    // Signalement que le serveur ne connaît plus (effacé par la mairie, 19/12) : « Retiré par la mairie », effaçable de l'historique,
+    // au lieu de rester « Reçu » pour toujours. Seulement sur une réponse valide du serveur (liste présente).
+    if (r && r.ok !== false && Array.isArray(r.signalements)) {
+      const vus = new Set(r.signalements.map(x => x.id));
+      m.liste.filter(s => s.id && !finis(s) && ids.includes(s.id) && !vus.has(s.id)).forEach(s => { s.etat = "efface"; s.message = ""; });
+    }
   } catch {}
   if (flag && /^\d{4}-/.test(flag)) try {   // demande envoyée (date), pas encore de réponse
     const r = await appelSignal("referent_etat", { appareil: m.appareil });
@@ -633,7 +639,7 @@ async function liste() {
     brancherTraiter(() => dessiner(""));
     const bo = ZONE.querySelector("[data-ouvrir-ref]");
     if (bo) bo.onclick = () => { try { const av = localStorage.getItem(cleCode()); if (av && av !== notifCode) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
-    if (referentsOuverts() && !AGENT) { ZONE.insertAdjacentHTML("beforeend", `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-referent>🙋 Devenir référent de mon quartier</button></p>`);
+    if (referentsOuverts() && !AGENT) { ZONE.insertAdjacentHTML("beforeend", `<div class="sg-devenir"><button type="button" class="al-publier" data-referent>🙋 Devenir référent de mon quartier</button><span class="petit">Accès tout de suite · 🏆 challenge du mois</span></div>`);
       const bl = ZONE.querySelector("[data-referent]"); bl.onclick = () => { const p = bl.parentElement; p.outerHTML = blocInvitation(); brancherInvitation({}); const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } }; }
     const ef = ZONE.querySelector("[data-effacer]");
     if (ef) ef.onclick = () => confirmer(ef, "Effacer les signalements terminés de ce téléphone ? Ceux en cours restent.", "Oui, effacer", () => {

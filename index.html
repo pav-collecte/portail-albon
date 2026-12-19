@@ -64,6 +64,8 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .montre-moi { position: relative; z-index: 2; outline: 4px solid #E8B000; outline-offset: 3px; animation: montre-moi 1.1s ease-in-out infinite; }
 @keyframes montre-moi { 50% { outline-offset: 7px; box-shadow: 0 0 0 12px rgba(232,176,0,.25); } }
 @media (prefers-reduced-motion: reduce) { .montre-moi { animation: none; } }
+.sg-devenir { margin: 18px 0 6px; padding: 14px; border-radius: 14px; background: #EAF4EC; border: 1.5px solid #2E7D4F; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: center; }
+.sg-devenir .al-publier { width: 100%; font-size: 1.05rem; padding: 14px 16px; }
 .sg-jeu { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: #FFF4CC; border: 1px solid #E8B000; color: #3A2E00; }
 .montre-bulle { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #1A1F1C; color: #fff; font-size: .95rem; line-height: 1.35; border: 1.5px solid #E8B000; }
 .montre-bulle b { color: #F2C230; }
@@ -588,7 +590,7 @@ html.clavier #chat .chat-saisie { padding: 6px 10px; }
 .sg-annuler, .sg-merci .sg-annuler { color: var(--muted); font-size: 13px; text-decoration: underline; min-height: 40px; align-self: center; }
 .sg-ligne .sg-annuler { min-height: 32px; padding: 0; align-self: flex-start; }
 .sg-annuler.rouge { color: #B3261E; font-weight: 700; text-decoration: none; }
-.sg-etat.et-annule, .sg-etat.et-retire { background: #EFEFEF; color: #6B6B6B; }
+.sg-etat.et-annule, .sg-etat.et-retire, .sg-etat.et-efface { background: #EFEFEF; color: #6B6B6B; }
 .sg-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sg-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 92px; border: 0; border-radius: 14px; background: var(--surface); color: var(--brand); font: 700 15px/1.2 var(--font); box-shadow: 0 1px 2px rgba(0,0,0,.1); cursor: pointer; padding: 6px 10px; }
 .sg-cat:active, .sg-cat[aria-pressed="true"] { background: var(--brand); color: #fff; }
