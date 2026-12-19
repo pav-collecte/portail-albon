@@ -77,7 +77,10 @@ export async function afficher(el, porte) {
   el.hidden = false; el.innerHTML = `<p class="petit clair">Ouverture de vos outils…</p>`;
   let p;
   try { p = await appel("portail_entrer", { code }); }
-  catch (e) { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
+  catch (e) {
+    if (e.statut === 401 || e.statut === 403) p = { ok: false };   // code supprimé ou suspendu : traité comme un refus ci-dessous
+    else { el.innerHTML = `<p class="petit clair">${esc(e.message)}</p>`; return; }
+  }
   if (!p || p.ok === false) {
     // Code refusé : si un autre accès est gardé (ex. référent), on y revient au lieu de tout perdre.
     const a = autre(); garderAutre(null); ecrire(a && a !== code ? a : null);

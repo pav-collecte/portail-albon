@@ -49,8 +49,10 @@ export async function appel(action, donnees = {}) {
   return memo(url, corps, async () => {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
-    if (j.ok === false) throw new Error(j.message || "Demande refusée.");
+    if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+    // Refus du serveur (code inconnu 401, suspendu 403, trop d'essais 429…) : son vrai message, et le statut
+    // pour que l'espace équipe sache revenir à l'accès précédent (19/12 : « Le serveur ne répond pas » affiché à tort).
+    if (!r.ok || j.ok === false) { const e = new Error(j.message || "Demande refusée."); e.statut = r.status; throw e; }
     return j;
   });
 }
