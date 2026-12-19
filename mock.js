@@ -104,7 +104,7 @@ export async function repondreSignal(b) {
     if (b.quoi === "toujours") { if (s.confirme) return { ok: true, deja: true, message: "Déjà confirmé. Merci !" }; s.confirme = true; s.compteur++; if (s.priorite === "normale") s.priorite = "haute"; return { ok: true, message: "Merci : la mairie voit que c'est toujours là." }; }
     return { ok: true, message: "Merci : la mairie est prévenue." };
   }
-  if (b.action === "referent_demande") return { ok: true, message: "Démonstration : demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli." };
+  if (b.action === "referent_demande") return { ok: true, accepte: true, code: "DEMO-REF", nom: b.prenom || "Camille", message: "Bienvenue, vous êtes référent de votre quartier !" };
   if (b.action === "referent_etat") return { ok: true, etat: "aucune" };
   if (b.action === "agent_contacts") { const p = PERSONNES[String(b.code || "").trim().toUpperCase()]; return p && !p.droits.includes("referent") ? { ok: true, agent: true, nom: p.nom, appels: [{ nom: "le maire", tel: "0600000000" }, { nom: "le responsable technique", tel: "0611111111" }] } : { ok: false, message: "Code inconnu." }; }
   if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, lien: x && b.decision === "accepter" ? "https://appli.exemple.fr/#code=" + x.code : "", nom: x && x.nom, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }

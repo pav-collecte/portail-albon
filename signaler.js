@@ -514,7 +514,7 @@ const blocInvitation = (sansMeteo) => `<div class="sg-ref"><p><span aria-hidden=
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" placeholder="Ex. Camille" required></label>
     <p class="al-msg ko" data-rmsg hidden></p>
     <button type="submit" class="al-publier">Devenir référent</button>
-    <p class="petit al-aide">La mairie valide, puis votre accès s'ouvre tout seul dans cette appli (🔔). Seul votre prénom est gardé, effacé si vous arrêtez.</p></form></div>`;
+    <p class="petit al-aide">${CONF.signalements && CONF.signalements.referents_valider === true ? "La mairie valide, puis votre accès s'ouvre tout seul dans cette appli (🔔)." : "Votre accès s'ouvre tout de suite dans cette appli."} Seul votre prénom est gardé, effacé si vous arrêtez.</p></form></div>`;
 /* Demande en un geste (15/12, sixtine) : le prénom se saisit directement dans l'encadré, plus de page à part. */
 function brancherInvitation(lieu) {
   brancherMeteo(); lieu = lieu || {};
@@ -527,11 +527,27 @@ function brancherInvitation(lieu) {
     dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Envoi…";
     try {
       const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
-      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
       sonOk();
+      if (r.accepte && r.code) { accesReferent(r.code, f.closest(".sg-ref"), r.nom || prenom); return; }
+      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
       f.closest(".sg-ref").innerHTML = `<p><b>Merci ${esc(prenom)} !</b></p><p>${esc(r.message || "Demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli.")}</p>`;
     } catch (x) { sonRefus(); dire(x.message || "Envoi impossible pour le moment."); bt.disabled = false; bt.textContent = "Devenir référent"; }
   };
+}
+/* Accès direct (19/12, sixtine : « accès directement sans validation, et lui montrer le bouton qu'il faudra utiliser ») :
+   le code est gardé sur le téléphone, « Mes outils » s'ouvre, puis on lui montre SON bouton. */
+function accesReferent(code, bloc, nom) {
+  try {
+    const av = localStorage.getItem(cleCode());
+    if (av && av !== code) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av);
+    localStorage.setItem(cleCode(), code); localStorage.setItem(cleRef(), "referent");
+  } catch {}
+  dispatchEvent(new CustomEvent("pav-code"));
+  const nomBouton = CONF.tuiles && CONF.tuiles.collecte_referent || "Photographier les poubelles";
+  bloc.innerHTML = `<p><b>🎉 Bienvenue ${esc(nom)}, vous êtes référent de votre quartier !</b></p>
+    <p>Votre bouton, c'est <b>📷 « ${esc(nomBouton)} »</b>, dans <b>« Mes outils »</b> en haut de l'appli. Touchez-le quand vous passez devant un point de tri : votre photo met à jour la météo des poubelles.</p>
+    <button type="button" class="al-publier" data-montrer>👆 Me montrer mon bouton</button>`;
+  bloc.querySelector("[data-montrer]").onclick = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); dispatchEvent(new CustomEvent("pav-montrer-bouton-ref")); };
 }
 /* La météo des points de tri en fenêtre, pour montrer à quoi servent les photos du référent (demande de sixtine du 15/12). */
 const lienMeteo = () => { const u = CONF.habitants && CONF.habitants.meteo; return /^https:\/\//.test(u || "") ? u : ""; };

@@ -76,7 +76,7 @@ function demandesRef() {
   return `<div class="sg-demandes"><b>🙋 ${REFS.length > 1 ? REFS.length + " habitants veulent" : "Un habitant veut"} devenir référent${REFS.length > 1 ? "s" : ""} de quartier</b>`
     + REFS.map(x => `<div class="sg-demande" data-ref="${esc(x.code)}"><div><b>${esc(x.nom)}</b> <span class="petit">${esc(x.email)}</span><br><span class="petit">${x.adresse ? "Près de " + esc(x.adresse) + " · " : ""}${esc(quand(x.date))}</span></div>`
       + `<div class="sg-demande-btn"><button type="button" class="second" data-refuser>Refuser</button><button type="button" class="al-publier" data-accepter>Accepter</button></div><p class="petit" data-rmsg></p></div>`).join("")
-    + `<p class="petit al-aide">Accepter lui envoie son accès personnel par e-mail : photos des points de tri (météo, podium) et signalements de son quartier.</p></div>`;
+    + `<p class="petit al-aide">Accepter lui ouvre son accès dans l'appli de son téléphone (🔔) : photos des poubelles (météo, podium) et incidents de son quartier.</p></div>`;
 }
 function brancherRef() {
   ZONE.querySelectorAll("[data-ref]").forEach(d => {

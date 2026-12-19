@@ -162,7 +162,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-0f3128d";
+const VERSION = "pilote-8a1aced";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
@@ -215,6 +215,21 @@ function brancherSignaler(conf, ouvrir) {
     equipe.afficher(o, document.getElementById("porte")).then(aller);
   }
   addEventListener("pav-aller-referent", allerReferent);
+  // Nouveau référent (accès direct, 19/12) : « Mes outils » s'affiche et SON bouton est montré du doigt.
+  addEventListener("pav-montrer-bouton-ref", () => {
+    const o = document.getElementById("outils");
+    equipe.afficher(o, document.getElementById("porte")).then(() => {
+      const b = o.querySelector('[data-outil="collecte"]') || o.querySelector("[data-quartier]") || o;
+      b.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.querySelectorAll(".montre-bulle, .pav-astuce").forEach(x => x.remove());
+      b.classList.add("montre-moi");
+      const bulle = document.createElement("div"); bulle.className = "montre-bulle"; bulle.setAttribute("role", "status");
+      bulle.innerHTML = "<b>👆 C'est votre bouton !</b> Touchez-le quand vous passez devant un point de tri : la photo met à jour la météo des poubelles.";
+      (b.closest(".grille-outils") || b).after(bulle);
+      const fini = () => { b.classList.remove("montre-moi"); bulle.remove(); removeEventListener("pointerdown", fini, true); };
+      setTimeout(() => addEventListener("pointerdown", fini, true), 800); setTimeout(fini, 15000);
+    });
+  });
   mes();
   const verifier = () => signaler.verifier(conf).then(mes).catch(() => {});
   verifier();

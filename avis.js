@@ -160,6 +160,7 @@
       "Toutes les démarches de la commune sont ici : réserver une salle, la météo des poubelles, les actualités, une question à la mairie, signaler un problème.",
       "Ajoutez l'appli à l'écran d'accueil (lien « Installer l'appli » en bas de page) : elle s'ouvre en un appui, comme une vraie application.",
       "Rangez les tuiles à votre goût : appui long sur une tuile, puis glissez-la. « ✓ Terminé » quand c'est fini.",
+      "🙋 Vous passez souvent devant un point de tri ? Devenez référent de votre quartier (après un signalement, ou dans « Mes signalements ») : votre accès s'ouvre tout de suite, et votre bouton « Photographier les poubelles » apparaît dans « Mes outils ».",
       "La pastille de couleur sur « Météo des poubelles » donne l'état du jour des points de tri de la commune : touchez-la pour voir les photos.",
       "La pastille rouge « Nouveau » sur Actualités signale un article que vous n'avez pas encore lu.",
       "Un dépôt sauvage, un lampadaire en panne ? « Signaler un problème » : une photo, et la mairie sait où c'est.",

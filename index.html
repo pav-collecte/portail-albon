@@ -61,6 +61,11 @@ main { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .outils-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .btn-basculer { appearance: none; border: 2px solid #E8B000; background: #FFF7D6; color: #17241D; border-radius: 999px; padding: 10px 14px; margin: 8px 0 2px; width: 100%; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .autre-code { display: flex; gap: 8px; margin-top: 8px; } .autre-code input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 0; padding: 0 12px; background: #fff; color: var(--ink); text-transform: uppercase; letter-spacing: .05em; } .autre-code input::placeholder { color: #8A8F88; text-transform: none; letter-spacing: 0; } .autre-code .al-publier { width: auto; }
+.montre-moi { position: relative; z-index: 2; outline: 4px solid #E8B000; outline-offset: 3px; animation: montre-moi 1.1s ease-in-out infinite; }
+@keyframes montre-moi { 50% { outline-offset: 7px; box-shadow: 0 0 0 12px rgba(232,176,0,.25); } }
+@media (prefers-reduced-motion: reduce) { .montre-moi { animation: none; } }
+.montre-bulle { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #1A1F1C; color: #fff; font-size: .95rem; line-height: 1.35; border: 1.5px solid #E8B000; }
+.montre-bulle b { color: #F2C230; }
 .outils-eclair { animation: outils-eclair 1s ease-in-out 2; } @keyframes outils-eclair { 50% { box-shadow: 0 0 0 6px #E8B000; } }
 .outils-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .outils-tete h2 { margin: 0; font-size: 14px; font-weight: 700; }
