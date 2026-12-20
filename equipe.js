@@ -78,7 +78,10 @@ export async function afficher(el, porte) {
     // iPhone (20/12, sixtine : « le raccourci ne garde pas le code ») : l'appli posée sur l'écran d'accueil n'a pas la mémoire
     // de Safari. À sa première ouverture, la saisie du code est ouverte d'office, avec « Coller » (code copié avant l'ajout).
     if (navigator.standalone === true && !SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden && !sessionStorage.getItem("pav-porte-vue")) { try { sessionStorage.setItem("pav-porte-vue", "1"); } catch {}
-      f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = "Appli installée : saisissez (ou collez) une fois votre code d'accès, il sera gardé ici."; } }
+      f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = "Appli installée : saisissez (ou collez) une fois votre code d'accès, il sera gardé ici.";
+      // 21/12 (sixtine : « la saisie du code était en bas, pas visible ») : le bloc monte en haut de l'écran le temps de la saisie.
+      if (porte.parentNode && porte.parentNode.firstElementChild !== porte) { porte.dataset.remonte = "1"; porte.parentNode.insertBefore(porte, porte.parentNode.firstElementChild); }
+      setTimeout(() => { try { porte.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} }, 300); } }
     if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = SIGNAL_DEMANDE === "referents" ? "Saisissez votre code pour voir les demandes de référent." : "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }
     return; }
   porte.hidden = true;
