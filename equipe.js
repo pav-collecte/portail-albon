@@ -263,19 +263,20 @@ async function dernierPointCollecte() {
   if (!b || !/^https:\/\//.test(page || "")) return;
   let d; try { d = await fetch(new URL("./", page.split("#")[0]).href + "donnees.json", { cache: "no-cache" }).then(r => r.json()); } catch { return; }
   const o = (d.observations || []).filter(x => x && x.ts && !isNaN(new Date(x.ts))).sort((u, v) => new Date(v.ts) - new Date(u.ts))[0];
-  let l = b.querySelector(".tuile-info");
-  if (!o) { if (l) l.remove(); return; }
+  // 21/12 (sixtine : « le dernier point relevé ouvre la météo et pas la Collecte, ça induit en erreur ») : l'information sort de la tuile.
+  // La tuile entière lance toujours la Collecte ; le dernier relevé est une ligne à part, sous les outils, avec son propre « Voir ».
+  const grille = b.closest(".grille-outils"); const vieux = b.querySelector(".tuile-info"); if (vieux) vieux.remove();
+  let l = grille && grille.parentNode.querySelector(".releve-dernier");
+  if (!o || !grille) { if (l) l.remove(); return; }
   const site = (d.referentiel || []).find(x => x.site === o.site), t = new Date(o.ts);
   const quand = duJour(o.ts) ? hm(t) : t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  if (!l) { l = document.createElement("span"); l.className = "tuile-info"; l.setAttribute("role", "button"); l.tabIndex = 0; b.querySelector(":scope > span:not(.pastille)").appendChild(l); }
   const nom = (site && site.nom) || o.site || "";
-  l.innerHTML = "<b><span>📷 " + esc(quand) + "</span><u aria-hidden=\"true\">›</u></b><i>" + esc(nom) + "</i>";
-  l.setAttribute("aria-label", "Voir le dernier relevé : " + nom + ", " + quand);
-  /* Un appui sur cette pastille montre le relevé (page Météo limitée à ce point, avec sa photo) ; le reste de la tuile lance toujours la Collecte. */
-  const voir = e => { e.preventDefault(); e.stopPropagation();
-    if (!site || !isFinite(+site.lat)) return;
-    import("./referent.js").then(m => m.pleinEcran(page.split("#")[0].split("?")[0] + "?autour=" + [+site.lat, +site.lon, 40].map(x => +(+x).toFixed(6)).join(","), "Dernier relevé · " + nom)); };
-  l.onclick = voir; l.onkeydown = e => { if (e.key === "Enter" || e.key === " ") voir(e); };
+  if (!l) { l = document.createElement("p"); l.className = "petit releve-dernier"; grille.insertAdjacentElement("afterend", l); }
+  const voirOk = site && isFinite(+site.lat);
+  l.innerHTML = "📷 Dernier relevé de la commune : <b>" + esc(quand) + "</b> · " + esc(nom)
+    + (voirOk ? ' <button type="button" class="lien-clair" data-voir-releve>Voir sur la météo ›</button>' : "");
+  const bv = l.querySelector("[data-voir-releve]");
+  if (bv) bv.onclick = () => import("./referent.js").then(m => m.pleinEcran(page.split("#")[0].split("?")[0] + "?autour=" + [+site.lat, +site.lon, 40].map(x => +(+x).toFixed(6)).join(","), "Dernier relevé · " + nom));
 }
 
 /* Pastilles des tuiles Salles et Agenda (demande de sixtine du 16/12, comme Signalements) :
