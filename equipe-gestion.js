@@ -119,6 +119,8 @@ function fiche(id, info) {
   ZONE.innerHTML = `<button type="button" class="eq-retour" data-retour>‹ Toute l'équipe</button>`
     + `<p class="al-msg" data-msg hidden role="status"></p>`
     + `<div class="eq-carte"><div>${p.role === "admin" ? "<b>Administrateur terrain</b> · " : ""}${p.email ? esc(p.email) : '<span class="petit">Pas d’e-mail enregistré</span>'}</div><div class="petit">${droits.map(esc).join(" · ")}</div>${off ? '<div class="eq-off">⏸ Accès suspendu</div>' : ""}</div>`
+    // Code masqué (21/12, sixtine) : réservé à l'administrateur de la commune (droit « Gérer l'équipe ») ; affiché 20 s et copié sur demande.
+    + (p.moi ? "" : `<div class="eq-carte eq-code"><span>🔑 Code : <b data-code-txt>••••••••</b></span><button type="button" class="eq-btn" data-code-voir>Afficher et copier</button></div>`)
     + `<h3 class="eq-h">Envoyer son accès</h3>`
     + `<div class="eq-envoi"><button type="button" class="eq-gros" data-env="mail">✉️<span>E-mail</span></button><button type="button" class="eq-gros" data-env="sms">💬<span>SMS</span></button><button type="button" class="eq-gros jaune" data-env="qr">▦<span>QR à montrer</span></button></div>`
     + `<form data-mail hidden class="eq-carte eq-mailf"><label for="eq-a">E-mail de ${esc(p.nom.split(" ")[0])}</label><input id="eq-a" type="email" required maxlength="120" autocomplete="off" value="${esc(p.email || "")}"><button type="submit" class="eq-btn eq-plein eq-large">✉️ Envoyer le mail</button><p class="petit">Le mail part de la mairie, mis en forme comme depuis la console (bouton, code, signature). L'envoi est noté dans le journal.</p></form>`
@@ -132,6 +134,17 @@ function fiche(id, info) {
   if (info) dire(info[0], info[1]);
   ZONE.querySelector("[data-retour]").onclick = () => grille();
   const acces = async () => (await appelEquipe("equipe_acces", { code: CODE, id: p.id, nom: p.nom })).code;
+  const bcv = ZONE.querySelector("[data-code-voir]");
+  if (bcv) bcv.onclick = async () => {
+    const t = ZONE.querySelector("[data-code-txt]"); bcv.disabled = true;
+    try {
+      const cc = String(await acces() || ""); if (!cc || /^ADMIN/i.test(cc)) throw new Error("Code non affichable.");
+      t.textContent = cc;
+      let copie = false; try { await navigator.clipboard.writeText(cc); copie = true; } catch {}
+      bcv.textContent = copie ? "Copié ✓" : "Notez-le";
+      clearTimeout(bcv._t); bcv._t = setTimeout(() => { if (t.isConnected) { t.textContent = "••••••••"; bcv.textContent = "Afficher et copier"; bcv.disabled = false; } }, 20000);
+    } catch (e) { dire(e.message, "ko"); bcv.disabled = false; }
+  };
   ZONE.querySelectorAll("[data-env]").forEach(b => b.onclick = async () => {
     const quoi = b.dataset.env;
     if (quoi === "mail") {
