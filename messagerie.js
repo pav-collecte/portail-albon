@@ -3,7 +3,7 @@
  *   Référent : tuile « Dialogue avec la mairie » de son Espace référent → son fil avec la mairie.
  *   Équipe (droit Signalements) : tuile « Dialogue avec les référents » → une conversation par référent, on répond dans le fil.
  * Pas d'e-mail : tout passe par l'appli (le fil est relu toutes les 20 s tant qu'il est ouvert, et à chaque ouverture). */
-import { appelSignal } from "./serveur.js";
+import { appelSignal, vignettesAuFil } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const lienTexte = t => esc(t).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -28,7 +28,7 @@ const heure = s => { const d = new Date(s); if (isNaN(d)) return "";
 
 function preparer(titre) {
   if (FIL) FIL.classList.remove("avec-carte");
-  FEN = document.getElementById("fen-messages"); FIL = FEN.querySelector("[data-fil]"); FORM = FEN.querySelector("[data-form]");
+  FEN = document.getElementById("fen-messages"); FIL = FEN.querySelector("[data-fil]"); vignettesAuFil(FIL, k => appelSignal("vignette", MODE === "referent" ? { code: CODE, id: k.slice(4) } : { code: CODE, quoi: "msg", id: k.slice(4) })); FORM = FEN.querySelector("[data-form]");
   JOINT = FEN.querySelector("[data-joint]"); TITRE = FEN.querySelector("h2"); RETOUR = FEN.querySelector("[data-retour]");
   enTete(titre);
   const avant = document.activeElement;
@@ -141,7 +141,7 @@ const nomDe = m => m.de === "mairie" ? (MODE === "referent" ? (m.auteur && m.aut
 function bulle(m, suite, dernierMoi) {
   const moi = estMoi(m);
   const pj = !m.pj ? "" : m.pj_type === "image/jpeg"
-    ? `<button type="button" class="msg-photo" data-pj="${esc(m.id)}" data-type="image/jpeg" data-nom="${esc(m.pj_nom)}" aria-label="Voir la photo"><img alt="" src="${esc(m.vignette || "")}"></button>`
+    ? `<button type="button" class="msg-photo" data-pj="${esc(m.id)}" data-type="image/jpeg" data-nom="${esc(m.pj_nom)}" aria-label="Voir la photo"><img alt="" src="${esc(m.vignette || "")}"${m.vig && !m.vignette ? ` data-vig="msg:${esc(m.id)}"` : ""}></button>`
     : `<button type="button" class="msg-doc" data-pj="${esc(m.id)}" data-type="${esc(m.pj_type)}" data-nom="${esc(m.pj_nom)}"><span class="msg-doc-ico" aria-hidden="true">PDF</span><span>${esc(m.pj_nom || "document.pdf")}<small>Toucher pour ouvrir</small></span></button>`;
   const tete = suite ? "" : `<span class="msg-meta">${moi ? "" : `<b>${esc(nomDe(m))}</b>`}<span>${esc(hm(m.date))}</span></span>`;
   const etat = dernierMoi ? `<span class="msg-vu${m.attente ? "" : LU && LU >= m.date ? " lu" : ""}">${m.attente ? esc(m.attente) : LU && LU >= m.date ? "✓✓ Vu" : "✓ Envoyé"}</span>` : "";

@@ -88,6 +88,31 @@ async function appelSignalBrut(action, donnees = {}, progres) {
   });
 }
 
+/* Vignettes (20/12 : petits fichiers Drive, plus dans les classeurs ni dans les listes) : toute image <img data-vig="clé"> posée dans
+ * « racine » est remplie à part, trois à la fois, et gardée pour la session (mémoire de la page + sessionStorage).
+ * charger(clé) renvoie la réponse du serveur ({ photo: "data:image/jpeg;base64,…" }). */
+const VIG = new Map();
+export function vignettesAuFil(racine, charger) {
+  if (!racine || racine.dataset.vigFil) return; racine.dataset.vigFil = "1";
+  let enCours = 0; const file = [];
+  const poser = (im, src) => { if (src && im.isConnected) im.src = src; };
+  const suite = () => {
+    while (enCours < 3 && file.length) {
+      const im = file.shift(), k = im.dataset.vig; enCours++;
+      Promise.resolve().then(() => charger(k)).then(r => { const src = r && r.photo || ""; if (src) { VIG.set(k, src); try { sessionStorage.setItem("vig:" + k, src); } catch {} }
+        document.querySelectorAll(`img[data-vig="${CSS.escape(k)}"]`).forEach(x => poser(x, src)); })
+        .catch(() => {}).finally(() => { enCours--; suite(); });
+    }
+  };
+  const voir = () => racine.querySelectorAll("img[data-vig]:not([data-vig-vu])").forEach(im => {
+    im.dataset.vigVu = "1"; const k = im.dataset.vig;
+    let src = VIG.get(k); if (!src) try { src = sessionStorage.getItem("vig:" + k) || ""; if (src) VIG.set(k, src); } catch {}
+    if (src) poser(im, src); else if (!file.some(x => x.dataset.vig === k)) file.push(im);
+  });
+  new MutationObserver(() => { voir(); suite(); }).observe(racine, { childList: true, subtree: true });
+  voir(); suite();
+}
+
 /* Envoi avec suivi de progression (fetch ne le donne pas) : réponse au même format que fetch (ok, status, json()). */
 function envoiSuivi(url, corps, progres) {
   return new Promise((ok, ko) => {

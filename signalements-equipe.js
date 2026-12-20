@@ -4,7 +4,7 @@
  * Chaque changement d'état prévient l'habitant (dans son appli, et par e-mail s'il l'a demandé).
  * Carte réservée à l'équipe (décision de sixtine du 14/12) : rond rouge qui clignote = urgent, triangle orange = priorité haute,
  * rond bleu = normal ; contour pointillé = pris en charge ; coche verte = réglé (si on affiche les clos). */
-import { appelSignal } from "./serveur.js";
+import { appelSignal, vignettesAuFil } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ETATS = { recu: "Nouveau", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos" };
@@ -28,7 +28,7 @@ const badge = s => agent(s) ? `<span class="sg-prio agent">🛠️ Agent mairie 
 const badge0 = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Urgent · ${s.compteur} habitants</span>` : s.priorite === "haute" ? `<span class="sg-prio haute">Priorité haute · ${s.compteur} habitant${s.compteur > 1 ? "s" : ""}</span>` : (s.compteur > 1 ? `<span class="sg-prio">×${s.compteur}</span>` : "");
 
 export function ouvrir(code, id) {
-  CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]");
+  CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]"); vignettesAuFil(ZONE, k => k.startsWith("apres:") ? appelSignal("vignette", { code: CODE, quoi: "apres", id: k.slice(6) }) : appelSignal("vignette", { code: CODE, id: k.slice(4) }));
   const avant = document.activeElement;
   const touche = e => { if (e.key === "Escape") fermer(); };
   const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); dispatchEvent(new Event("pav-signalements")); };
@@ -53,7 +53,7 @@ function onglets() {
     + [["atraiter", "À traiter" + (n ? " " + n : "")], ["carte", "Carte"], ["clos", "Clos"]].map(([k, t]) => `<button type="button" data-vue="${k}" aria-pressed="${VUE === k}">${t}</button>`).join("") + `</div>`;
 }
 function ligne(s) {
-  return `<button type="button" class="sg-ligne sg-bouton" data-id="${esc(s.id)}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}"></div>`
+  return `<button type="button" class="sg-ligne sg-bouton" data-id="${esc(s.id)}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}"${s.vig ? ` data-vig="sig:${esc(s.id)}"` : ""}></div>`
     + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b> ${badge(s)}<span class="petit">${esc(s.adresse || "")} · ${esc(quand(s.date))}</span>`
     + (s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : "") + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span></button>`;
 }
@@ -131,9 +131,9 @@ const date = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDate
 function ficheClose(s) {
   const d = delai(s.date, s.maj), regle = s.etat === "regle";
   ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour</button>
-    <div class="sg-avant-apres${regle && s.vignette_apres ? "" : " seule"}">
-      <figure><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"><figcaption>Signalé</figcaption></figure>
-      ${regle && s.vignette_apres ? `<figure><img data-photo-apres alt="Photo après intervention" src="${esc(s.vignette_apres)}"><figcaption>✓ Réglé</figcaption></figure>` : ""}
+    <div class="sg-avant-apres${regle && (s.vignette_apres || s.vig_apres) ? "" : " seule"}">
+      <figure><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"${s.vig ? ` data-vig="sig:${esc(s.id)}"` : ""}><figcaption>Signalé</figcaption></figure>
+      ${regle && (s.vignette_apres || s.vig_apres) ? `<figure><img data-photo-apres alt="Photo après intervention" src="${esc(s.vignette_apres || "")}"${s.vig_apres ? ` data-vig="apres:${esc(s.id)}"` : ""}><figcaption>✓ Réglé</figcaption></figure>` : ""}
     </div>
     <div class="sg-fiche-info"><b>${esc(s.nom || s.categorie)} · n° ${esc(s.id)}</b>
       <span class="petit">${esc(s.adresse || "Lieu non précisé")}</span>
@@ -149,7 +149,7 @@ function ficheClose(s) {
     <p class="al-msg ko" data-erreur hidden></p>`;
   ZONE.querySelector("[data-retour]").onclick = () => dessiner();
   appelSignal("signalement_photo", { code: CODE, id: s.id }).then(r => { const im = ZONE.querySelector("[data-photo]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
-  if (regle && s.vignette_apres) appelSignal("signalement_photo", { code: CODE, id: s.id, apres: true }).then(r => { const im = ZONE.querySelector("[data-photo-apres]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
+  if (regle && (s.vignette_apres || s.vig_apres)) appelSignal("signalement_photo", { code: CODE, id: s.id, apres: true }).then(r => { const im = ZONE.querySelector("[data-photo-apres]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
   const ro = ZONE.querySelector("[data-rouvrir]"), err = ZONE.querySelector("[data-erreur]");
   ro.onclick = async () => {
     if (ro.dataset.sur !== "1") { ro.dataset.sur = "1"; ro.textContent = "Confirmer : remettre « Pris en charge »"; return; }

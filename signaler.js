@@ -4,7 +4,7 @@
  * Sans réseau : le signalement attend sur l'appareil (IndexedDB) et part tout seul au retour du réseau.
  * Réglages par commune (console → Appli mairie → Signalements) : config.json → signalements { endpoint, categories }. */
 import { ICONES } from "./tuiles.js";
-import { appelSignal } from "./serveur.js";
+import { appelSignal, vignettesAuFil } from "./serveur.js";
 import { dessin } from "./sg-dessins.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -158,6 +158,9 @@ const chargeCarte = src => new Promise((ok, ko) => {
 /* ── Fenêtre ── */
 function fenetre() {
   FEN = document.getElementById("fen-signal"); ZONE = FEN.querySelector("[data-zone]");
+  // Vignette « après » (20/12 : petit fichier Drive) : demandée une fois, puis gardée dans « Mes signalements » sur ce téléphone.
+  vignettesAuFil(ZONE, async k => { const id = k.slice(6), m = memoire(); const r = await appelSignal("vignette_habitant", { appareil: m.appareil, id, apres: true });
+    if (r && r.photo) { const s = m.liste.find(x => x.id === id); if (s) { s.vignette_apres = r.photo; s.vig_apres = false; garder(m); } } return r; });
   const avant = document.activeElement;
   const touche = e => { if (e.key === "Escape") fermer(); };
   const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); maj = () => {}; finGps(); clearTimeout(minuterie); if (SUIVI) SUIVI(); if (avant && avant.focus) avant.focus(); };
@@ -594,7 +597,7 @@ export async function verifier(conf) {
   const ids = m.liste.filter(s => s.id && !finis(s)).map(s => s.id);
   if (ids.length) try {
     const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
-    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s && x.etat && x.etat !== s.etat) { Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "" }); s.nouveau = true; } });
+    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s && x.etat && x.etat !== s.etat) { Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "", vig_apres: !!x.vig_apres }); s.nouveau = true; } });
     // Signalement que le serveur ne connaît plus (effacé par la mairie, 19/12) : « Retiré par la mairie », effaçable de l'historique,
     // au lieu de rester « Reçu » pour toujours. Seulement sur une réponse valide du serveur (liste présente).
     if (r && r.ok !== false && Array.isArray(r.signalements)) {
@@ -627,7 +630,7 @@ async function liste() {
   const dessiner = note => {
     const l = memoire().liste;
     ZONE.innerHTML = bandeau + (note ? `<p class="petit al-aide">${esc(note)}</p>` : "")
-      + (l.length ? l.map(s => `<div class="sg-ligne${vus.has(s.cle || s.id) ? " sg-nouveau" : ""}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : ""}</div>`
+      + (l.length ? l.map(s => `<div class="sg-ligne${vus.has(s.cle || s.id) ? " sg-nouveau" : ""}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : s.vig_apres && s.id ? `<img alt="Après" data-vig="apres:${esc(s.id)}">` : ""}</div>`
         + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b><span class="petit">${esc(s.adresse || "")}${s.adresse ? " · " : ""}${esc(new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}${s.id ? " · n° " + esc(s.id) : ""}</span>`
         + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
         + (s.agent && s.id && (s.etat === "recu" || s.etat === "encours") ? blocTraiter(s.cle, s.etat) : "")
@@ -648,11 +651,11 @@ async function liste() {
   };
   dessiner("Mise à jour…");
   await vider(CONF);
-  const m = memoire(), ids = m.liste.filter(s => s.id && !["regle", "refuse", "annule", "retire"].includes(s.etat) || (s.etat === "regle" && !s.vignette_apres && s.id)).map(s => s.id);
+  const m = memoire(), ids = m.liste.filter(s => s.id && !["regle", "refuse", "annule", "retire"].includes(s.etat) || (s.etat === "regle" && !s.vignette_apres && !s.vig_apres && s.id)).map(s => s.id);
   if (!ids.length) { dessiner(""); return; }
   try {
     const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
-    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s) Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "" }); });
+    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s) Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "", vig_apres: !!x.vig_apres }); });
     garder(m); dessiner(""); if (SUIVI) SUIVI();
   } catch (e) { dessiner(e.message); }
 }

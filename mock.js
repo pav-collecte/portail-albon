@@ -108,7 +108,7 @@ export async function repondreSignal(b) {
   if (b.action === "referent_etat") return { ok: true, etat: "aucune" };
   if (b.action === "agent_contacts") { const p = PERSONNES[String(b.code || "").trim().toUpperCase()]; return p && !p.droits.includes("referent") ? { ok: true, agent: true, nom: p.nom, appels: [{ nom: "le maire", tel: "0600000000" }, { nom: "le responsable technique", tel: "0611111111" }] } : { ok: false, message: "Code inconnu." }; }
   if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, lien: x && b.decision === "accepter" ? "https://appli.exemple.fr/#code=" + x.code : "", nom: x && x.nom, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }
-  const equipe = ["signalements_liste", "signalement_photo", "signalement_maj"];
+  const equipe = ["signalements_liste", "signalement_photo", "signalement_maj", "vignette"];
   if (equipe.includes(b.action)) {
     const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
     if (!p) return { ok: false, message: "Code inconnu." };
@@ -116,6 +116,7 @@ export async function repondreSignal(b) {
     if (b.action === "signalements_liste") return { ok: true, signalements: SIG, referents: REFS };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (b.action === "signalement_photo") return { ok: true, photo: b.apres ? (s.vignette_apres || "") : s.vignette };
+    if (b.action === "vignette") return { ok: true, photo: b.quoi === "apres" ? (s.vignette_apres || "") : s.vignette };
     Object.assign(s, { etat: b.etat, message: b.message, transmis: b.transmis || "", par: p.nom, maj: new Date().toISOString() }); if (b.vignette_apres) s.vignette_apres = b.vignette_apres;
     return { ok: true, message: "Démonstration : état changé (l'habitant serait prévenu)." };
   }
