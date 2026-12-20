@@ -555,7 +555,12 @@ function accesReferent(code, bloc, nom) {
   const nomBouton = CONF.tuiles && CONF.tuiles.collecte_referent || "Photographier les poubelles";
   bloc.innerHTML = `<p><b>🎉 Bienvenue ${esc(nom)}, vous êtes référent de votre quartier !</b></p>
     <p>Votre bouton, c'est <b>📷 « ${esc(nomBouton)} »</b>, dans <b>« Mes outils »</b> en haut de l'appli. Touchez-le quand vous passez devant un point de tri : votre photo met à jour la météo des poubelles et vous rapporte des points au 🏆 challenge du mois.</p>
-    <button type="button" class="al-publier" data-montrer>👆 Me montrer mon bouton</button>`;
+    <button type="button" class="al-publier" data-montrer>👆 Me montrer mon bouton</button>`
+    // iPhone (21/12, sixtine) : l'appli ajoutée à l'écran d'accueil ne reprend pas ce code ; on le donne à copier tout de suite.
+    + (/iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.standalone !== true
+      ? `<p class="petit sg-ref-ios">📱 Sur iPhone, avant d'ajouter l'appli à l'écran d'accueil, copiez votre code <b>${esc(code)}</b> <button type="button" class="lien-clair" data-copier-ref>Copier</button> : l'appli installée vous le demandera une seule fois (« Coller »).</p>` : "");
+  const bcr = bloc.querySelector("[data-copier-ref]");
+  if (bcr) bcr.onclick = async () => { try { await navigator.clipboard.writeText(code); bcr.textContent = "Copié ✓"; } catch { bcr.textContent = "Notez-le"; } };
   bloc.querySelector("[data-montrer]").onclick = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); dispatchEvent(new CustomEvent("pav-montrer-bouton-ref")); };
 }
 /* La météo des points de tri en fenêtre, pour montrer à quoi servent les photos du référent (demande de sixtine du 15/12). */
