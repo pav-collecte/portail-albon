@@ -109,6 +109,10 @@ export async function afficher(el, porte) {
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
     + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
       : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
+    // 21/12 (sixtine : « j'ai dû chercher le code dans la console ») : dans le navigateur, le code de la personne est montré ici
+    // avec « Copier », pour le coller dans l'appli une fois ajoutée à l'écran d'accueil (iPhone : mémoire séparée). Jamais un code ADMIN….
+    + (!(navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) && !/^ADMIN/i.test(code)
+      ? `<p class="petit mon-code">🔑 Votre code : <b>${esc(code)}</b> <button type="button" class="lien-clair" data-copier-moncode>Copier</button><br>À coller dans l'appli si vous l'ajoutez à l'écran d'accueil.</p>` : "")
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
     + (outils.length || alertes || signal || quartier || questions || mails || gerer ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
@@ -130,6 +134,8 @@ export async function afficher(el, porte) {
   const ba2 = el.querySelector("[data-autre-code]"), fa = el.querySelector("[data-autre-form]");
   if (ba2) ba2.onclick = () => { ba2.hidden = true; fa.hidden = false; fa.code.focus(); };
   if (fa) fa.onsubmit = e => { e.preventDefault(); const c = fa.code.value.trim().toUpperCase(); if (c.length < 4) return; garderAutre(code); ecrire(c); afficher(el, porte); };
+  const bmc = el.querySelector("[data-copier-moncode]");
+  if (bmc) bmc.onclick = async () => { try { await navigator.clipboard.writeText(code); bmc.textContent = "Copié ✓"; } catch { bmc.textContent = "Notez-le"; } };
   const bb = el.querySelector("[data-basculer]");
   if (bb) bb.onclick = () => { const a = autre(); garderAutre(code); ecrire(a); afficher(el, porte); };
   const ba = el.querySelector("[data-alertes]");
