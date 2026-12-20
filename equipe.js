@@ -75,6 +75,10 @@ export async function afficher(el, porte) {
   if (!ECOUTE_EQ) { ECOUTE_EQ = true; window.addEventListener("pav-equipe-change", () => { if (DERNIER && lire()) { oublierLectures(); afficher(DERNIER.el, DERNIER.porte); } }); }
   const code = lire();
   if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
+    // iPhone (20/12, sixtine : « le raccourci ne garde pas le code ») : l'appli posée sur l'écran d'accueil n'a pas la mémoire
+    // de Safari. À sa première ouverture, la saisie du code est ouverte d'office, avec « Coller » (code copié avant l'ajout).
+    if (navigator.standalone === true && !SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden && !sessionStorage.getItem("pav-porte-vue")) { try { sessionStorage.setItem("pav-porte-vue", "1"); } catch {}
+      f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = "Appli installée : saisissez (ou collez) une fois votre code d'accès, il sera gardé ici."; } }
     if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = SIGNAL_DEMANDE === "referents" ? "Saisissez votre code pour voir les demandes de référent." : "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }
     return; }
   porte.hidden = true;
@@ -416,6 +420,12 @@ async function dates(el, code, rep) {
 export function brancherPorte(porte, el) {
   const f = porte.querySelector("form"), champ = f.querySelector("input"), msg = f.querySelector("[data-msg]");
   porte.querySelector("[data-ouvrir]").onclick = () => { f.hidden = !f.hidden; if (!f.hidden) champ.focus(); };
+  // « Coller » (20/12) : le code copié depuis Safari avant d'ajouter l'appli à l'écran d'accueil de l'iPhone.
+  if (navigator.clipboard && navigator.clipboard.readText && !f.querySelector("[data-coller]")) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.coller = "1"; b.className = "porte-coller"; b.textContent = "Coller";
+    b.onclick = async () => { try { const t = (await navigator.clipboard.readText() || "").trim().toUpperCase(); if (/^[A-Z0-9-]{4,40}$/.test(t)) { champ.value = t; champ.focus(); } else msg.textContent = "Rien d'utilisable dans le presse-papiers : tapez votre code."; } catch { msg.textContent = "Collage refusé : tapez votre code."; } };
+    f.insertBefore(b, f.querySelector("[type=submit]"));
+  }
   f.onsubmit = async e => {
     e.preventDefault(); const c = champ.value.trim().toUpperCase(); if (!c) return;
     msg.textContent = "Vérification…";

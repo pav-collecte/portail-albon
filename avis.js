@@ -171,6 +171,7 @@
       "Vos outils sont dans « Mes outils » : chaque tuile ouvre l'appli déjà connectée avec votre code, sans le retaper.",
       "« Mes prochaines dates » : l'interrupteur Moi / Tous passe de vos rendez-vous à tout l'agenda de la mairie.",
       "« Gérer l'équipe » : un changement sur vos propres droits ou tuiles s'affiche tout de suite ; les autres le voient à leur prochaine ouverture de l'appli.",
+      "📱 Sur iPhone, l'appli ajoutée à l'écran d'accueil ne reprend pas le code d'accès de Safari : à la première ouverture, saisissez-le (ou « Coller » si vous l'avez copié avant).",
       "📷 Les photos des signalements et de la messagerie s'affichent au fur et à mesure : la liste s'ouvre tout de suite, les vignettes arrivent juste après.",
       "Les pastilles sur les tuiles comptent ce qui vous attend : demandes de salle à valider, rendez-vous du jour, signalements.",
       "Rangez aussi les tuiles de Mes outils : appui long sur une tuile, puis glissez-la.",

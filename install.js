@@ -30,8 +30,15 @@ const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform
 const android = /Android/i.test(navigator.userAgent);
 const safari = ios && /Safari/i.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
 
+/* iPhone (20/12, sixtine) : l'appli ajoutée à l'écran d'accueil ne reprend pas la mémoire de Safari, donc pas le code d'accès.
+ * Si un code est gardé ici, on le montre avec « Copier » avant les étapes : il se colle à la première ouverture. */
+const codeGarde = () => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
+  if (k && k.indexOf("pav-portail-code-") === 0 && k.indexOf("-autre-") < 0) { const v = localStorage.getItem(k); if (v) return v; } } } catch {} return ""; };
+const echapper = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 function etapes() {
-  if (ios) return (safari ? "" : "<li>Ouvrez d'abord cette page dans <b>Safari</b> (bouton « Ouvrir dans Safari » ou copiez l'adresse).</li>")
+  const code = ios ? codeGarde() : "";
+  if (ios) return (code ? `<li><b>D'abord, copiez votre code d'accès</b> : <b class="code-garde">${echapper(code)}</b> <button type="button" class="btn-copier-code" data-copier-code="${echapper(code)}">Copier</button><br><span class="petit">L'appli de l'écran d'accueil vous le demandera une seule fois : touchez « Coller ».</span></li>` : "")
+    + (safari ? "" : "<li>Ouvrez d'abord cette page dans <b>Safari</b> (bouton « Ouvrir dans Safari » ou copiez l'adresse).</li>")
     + "<li>Touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li>"
     + "<li>Choisissez <b>« Sur l'écran d'accueil »</b>, puis <b>« Ajouter »</b>.</li>";
   if (android) return "<li>Touchez les <b>trois points ⋮</b> en haut à droite, puis <b>« Ouvrir dans Chrome »</b>.</li>"
@@ -66,7 +73,10 @@ export function brancher(bandeau, pied) {
   const fermerAide = () => { d.hidden = true; };
   d.querySelector("[data-fermer]").onclick = fermerAide;
   d.onclick = e => { if (e.target === d) fermerAide(); };
-  const montrerEtapes = () => { action.hidden = true; zone.hidden = false; zone.innerHTML = etapes(); d.hidden = false; };
+  const montrerEtapes = () => { action.hidden = true; zone.hidden = false; zone.innerHTML = etapes(); d.hidden = false;
+    const bc = zone.querySelector("[data-copier-code]");
+    if (bc) bc.onclick = async () => { try { await navigator.clipboard.writeText(bc.dataset.copierCode); bc.textContent = "Copié ✓"; } catch { bc.textContent = "Notez-le"; } };
+  };
   const fini = () => { bandeau.hidden = true; d.hidden = true; if (pied) pied.hidden = true; ecrireL(DEJA, "1"); };
 
   const installer = async () => {
