@@ -38,7 +38,8 @@ const echapper = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": 
 function etapes() {
   const code = ios ? codeGarde() : "";
   if (ios) return (code ? `<li><b>D'abord, copiez votre code d'accès</b> : <b class="code-garde">${echapper(code)}</b> <button type="button" class="btn-copier-code" data-copier-code="${echapper(code)}">Copier</button><br><span class="petit">L'appli de l'écran d'accueil vous le demandera une seule fois : touchez « Coller ».</span></li>` : "")
-    + (safari ? "" : "<li>Ouvrez d'abord cette page dans <b>Safari</b> (bouton « Ouvrir dans Safari » ou copiez l'adresse).</li>")
+    // 21/12 (sixtine : lien du mail ouvert dans l'appli Google, pas dans Safari) : bouton qui rouvre la page dans Safari (adresse sans code).
+    + (safari ? "" : `<li>Ouvrez ensuite cette page dans <b>Safari</b> : <a class="btn-copier-code" href="x-safari-https://${location.host}${location.pathname}">Ouvrir dans Safari</a><br><span class="petit">Si rien ne s'ouvre : menu « ⋯ » ou « Partager », puis « Ouvrir dans Safari ».</span></li>`)
     + "<li>Touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li>"
     + "<li>Choisissez <b>« Sur l'écran d'accueil »</b>, puis <b>« Ajouter »</b>.</li>";
   if (android) return "<li>Touchez les <b>trois points ⋮</b> en haut à droite, puis <b>« Ouvrir dans Chrome »</b>.</li>"
