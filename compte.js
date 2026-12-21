@@ -69,7 +69,7 @@ function compte(P) {
       + `<h3 class="eq-h">Mon code d'accès</h3><div class="eq-carte"><div class="eq-code"><span>🔑 <b>${esc(voir ? code : "••••••" + code.slice(-2))}</b></span>`
       + `<span><button type="button" class="eq-btn" data-voir>${voir ? "Masquer" : "Afficher"}</button> <button type="button" class="eq-btn" data-copier>Copier</button></span></div>`
       + (codeAdmin(S) ? "" : `<div class="compte-qr"><svg data-qr role="img" aria-label="QR code personnel"></svg></div><p class="petit">À scanner avec un autre téléphone ou une tablette : l'appli s'y ouvre déjà connectée. Ce QR vaut accès : ne le montrez qu'à vous-même.</p>`)
-      + `<p class="petit">Sur iPhone, avant d'ajouter l'appli à l'écran d'accueil : « Copier », puis « Coller » à la première ouverture de l'appli installée. Code perdu ou vu par quelqu'un d'autre : demandez un nouveau code à la mairie.</p></div>`
+      + `<p class="petit">Sur iPhone, avant d'ajouter l'appli à l'écran d'accueil : <button type="button" class="eq-btn" data-copier>📋 Copier le code</button>, puis « Coller » à la première ouverture de l'appli installée. Code perdu ou vu par quelqu'un d'autre : demandez un nouveau code à la mairie.</p></div>`
       + `<details class="eq-carte eq-modif"><summary>🔁 Utiliser un autre code</summary><form class="eq-form" data-autre><label for="mc-autre">Code remis par la mairie</label>`
       + `<input id="mc-autre" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex. ALB-XXXXXX"><button type="submit" class="eq-btn eq-plein eq-large">Utiliser ce code</button>`
       + `<p class="petit">Votre accès actuel reste gardé sur ce téléphone : « Basculer » sous Mes outils permet d'y revenir.</p></form></details>`
@@ -77,7 +77,7 @@ function compte(P) {
     const svg = ZONE.querySelector("[data-qr]");
     if (svg) import("./qr.js").then(m => { if (!m.dessiner(svg, lien)) throw 0; }).catch(() => { svg.replaceWith(Object.assign(document.createElement("p"), { className: "petit", textContent: "QR indisponible : utilisez « Copier »." })); });
     ZONE.querySelector("[data-voir]").onclick = () => { voir = !voir; dessiner(); };
-    ZONE.querySelector("[data-copier]").onclick = async e => { try { await navigator.clipboard.writeText(code); e.target.textContent = "Copié ✓"; } catch { dire("Copie impossible : notez votre code.", "ko"); } };
+    ZONE.querySelectorAll("[data-copier]").forEach(b => b.onclick = async e => { try { await navigator.clipboard.writeText(code); e.currentTarget.textContent = "Copié ✓"; } catch { dire("Copie impossible : notez votre code.", "ko"); } });
     const ff = ZONE.querySelector("[data-fiche]");
     if (ff) ff.onsubmit = async e => { e.preventDefault(); const bt = ff.querySelector("[type=submit]"); bt.disabled = true;
       try { const r = await appelEquipe("moi_modifier", { code, nouveau_nom: ff.nom.value.trim(), email: ff.email.value.trim() }); if (r.ok === false) throw new Error(r.message);
