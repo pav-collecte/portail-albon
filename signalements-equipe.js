@@ -16,7 +16,7 @@ const MOTS = {
   refuse: "Après vérification, nous n'avons pas pu donner suite. Merci quand même.",
 };
 const TRANSMIS = ["Département", "Intercommunalité", "Syndicat d'énergie (éclairage)", "Syndicat des eaux"];
-let CODE = "", FEN = null, ZONE = null, LISTE = [], VUE = "atraiter", CARTE = null, CLOS = false;
+let MENAGE = false, CODE = "", FEN = null, ZONE = null, LISTE = [], VUE = "atraiter", CARTE = null, CLOS = false;
 
 const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000);
   return m < 60 ? "il y a " + Math.max(1, m) + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
@@ -41,9 +41,10 @@ export function ouvrir(code, id) {
 
 async function charger(id, message) {
   if (!LISTE.length) ZONE.innerHTML = `<p class="petit al-aide">Lecture des signalements…</p>`;
-  try { const r = await appelSignal("signalements_liste", { code: CODE }); LISTE = r.signalements || []; REFS = r.referents || []; }
+  try { const r = await appelSignal("signalements_liste", { code: CODE }); LISTE = r.signalements || []; REFS = r.referents || []; MENAGE = r.menage === true; }
   catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const s = id && LISTE.find(x => x.id === String(id));
+  if (MENAGE_DIRECT) { MENAGE_DIRECT = false; if (MENAGE) return menage(); }
   if (s) fiche(s); else dessiner(message);
 }
 
@@ -66,6 +67,62 @@ function dessiner(message) {
   const l = VUE === "clos" ? clos() : ouverts();
   c.innerHTML = l.length ? l.map(ligne).join("") : `<p class="petit al-aide">${VUE === "clos" ? "Aucun signalement clos." : "Rien à traiter pour le moment."}</p>`;
   c.querySelectorAll("[data-id]").forEach(b => b.onclick = () => fiche(LISTE.find(x => x.id === b.dataset.id)));
+  if (MENAGE) { const m = document.createElement("p"); m.className = "sg-menage-lien"; m.innerHTML = `<button type="button" class="lien-clair" data-menage>🧹 Ménage des essais : supprimer des signalements</button>`;
+    ZONE.appendChild(m); m.querySelector("[data-menage]").onclick = () => menage(); }
+}
+
+/* ── 🧹 Ménage des essais (21/12, sixtine : « même logique que la salle des fêtes ») : administrateur de la commune seulement.
+ * Signalements créés depuis une date (annulés compris), rien n'est coché d'office, filtre, Tout cocher / Tout décocher,
+ * récapitulatif puis confirmation. Supprimés vraiment de la base ; photos à la corbeille du Drive (30 jours). ── */
+export function ouvrirMenage(code) { MENAGE_DIRECT = true; ouvrir(code); }
+let MENAGE_DIRECT = false;
+function menage() {
+  const iso = d => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const court = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+  const ET = Object.assign({ annule: "Annulé par l'habitant" }, ETATS);
+  const SRC = { agent: "🛠️ agent", referent: "★ référent", habitant: "habitant" };
+  let depuis = iso(new Date(Date.now() - 30 * 864e5)), liste = null, avant = 0, coche = new Set(), filtre = "", confirmer = false, msg = "", cl = "", attente = false;
+  const vus = () => (liste || []).filter(x => !filtre || JSON.stringify(x).toLowerCase().includes(filtre));
+  const nbF = () => (liste || []).filter(x => coche.has(x.id)).reduce((t, x) => t + (x.fichiers || 0), 0);
+  const dessinerM = () => {
+    const l = vus(), n = coche.size, f = nbF();
+    ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour aux signalements</button><h3 class="eq-h">🧹 Ménage des essais</h3>`
+      + `<p class="al-msg ${cl}" aria-live="polite"${msg ? "" : " hidden"}>${msg}</p>`
+      + `<p class="petit al-aide">Supprimer d'un coup les signalements faits pour essayer l'appli. Choisissez une date : sont proposés les signalements <b>créés depuis</b> ce jour (annulés compris). <b>Rien n'est coché</b> : cochez ceux à supprimer. Les photos partent à la <b>corbeille du Drive</b> (récupérables 30 jours) ; les signalements, eux, sont supprimés définitivement.</p>`
+      + `<div class="sg-men-b"><label>Créés depuis le <input type="date" data-depuis value="${esc(depuis)}"></label><button type="button" class="eq-btn" data-voir>Afficher</button></div>`
+      + (liste === null ? `<p class="petit al-aide">${attente ? "Lecture…" : "Choisissez la date, puis « Afficher »."}</p>`
+        : !liste.length ? `<p class="petit al-aide">Aucun signalement créé depuis cette date.${avant ? ` ${avant} plus ancien${avant > 1 ? "s" : ""} : choisissez une date plus ancienne.` : ""}</p>`
+        : `<div class="sg-men-b"><input type="search" data-filtre placeholder="Filtrer (catégorie, adresse, mot…)" value="${esc(filtre)}" aria-label="Filtrer la liste">`
+          + `<button type="button" class="eq-btn" data-tout>Tout cocher</button><button type="button" class="eq-btn" data-rien>Tout décocher</button></div>`
+          + `<p class="petit">${liste.length} signalement${liste.length > 1 ? "s" : ""} depuis le ${esc(new Date(depuis + "T12:00:00").toLocaleDateString("fr-FR"))}${filtre ? ` · ${l.length} affiché${l.length > 1 ? "s" : ""}` : ""}${avant ? ` · ${avant} plus ancien${avant > 1 ? "s" : ""} non proposé${avant > 1 ? "s" : ""}` : ""}.</p>`
+          + `<div class="sg-men-liste">${l.map(x => `<label class="sg-men-l"><input type="checkbox" data-c="${esc(x.id)}"${coche.has(x.id) ? " checked" : ""}><span><b>${esc(x.nom)}</b> · n° ${esc(x.id)}${x.adresse ? " — " + esc(x.adresse) : ""}`
+            + `<small>${esc(court(x.date))} · ${esc(ET[x.etat] || x.etat || "")} · ${esc(SRC[x.source] || "")}${x.fichiers ? ` · 📷 ${x.fichiers}` : ""}${x.commentaire ? ` · « ${esc(String(x.commentaire).slice(0, 60))} »` : ""}</small></span></label>`).join("")}</div>`)
+      + (confirmer ? `<p class="al-msg ko"><b>Confirmer la suppression ?</b><br>${n} signalement${n > 1 ? "s" : ""}${f ? ` et ${f} photo${f > 1 ? "s" : ""}` : ""} : suppression définitive (les photos restent 30 jours dans la corbeille du Drive).</p>` : "")
+      + (liste && liste.length ? `<div class="sg-men-b"><button type="button" class="eq-btn" data-annuler${confirmer ? "" : " hidden"}>Annuler</button><button type="button" class="eq-btn ${confirmer ? "sg-men-dang" : "eq-plein"}" data-sup${n ? "" : " disabled"}>${confirmer ? "Oui, supprimer définitivement" : `🧹 Supprimer la sélection (${n})`}</button></div>` : "");
+    const q = k => ZONE.querySelector(k);
+    q("[data-retour]").onclick = () => charger();
+    q("[data-depuis]").onchange = e => { depuis = e.target.value || depuis; };
+    q("[data-voir]").onclick = lire;
+    const fi = q("[data-filtre]"); if (fi) fi.oninput = e => { filtre = e.target.value.trim().toLowerCase(); const p = e.target.selectionStart; dessinerM(); const z = q("[data-filtre]"); z.focus(); try { z.setSelectionRange(p, p); } catch {} };
+    ZONE.querySelectorAll("[data-c]").forEach(c => c.onchange = () => { c.checked ? coche.add(c.dataset.c) : coche.delete(c.dataset.c); confirmer = false; msg = ""; dessinerM(); });
+    const t = q("[data-tout]"); if (t) t.onclick = () => { vus().forEach(x => coche.add(x.id)); confirmer = false; dessinerM(); };
+    const r = q("[data-rien]"); if (r) r.onclick = () => { coche.clear(); confirmer = false; dessinerM(); };
+    const a = q("[data-annuler]"); if (a) a.onclick = () => { confirmer = false; dessinerM(); };
+    const s = q("[data-sup]"); if (s) s.onclick = supprimer;
+  };
+  async function lire() {
+    attente = true; liste = null; coche.clear(); confirmer = false; msg = ""; dessinerM();
+    try { const r = await appelSignal("signalements_menage", { code: CODE, depuis }); liste = r.signalements || []; avant = r.avant || 0; }
+    catch (e) { msg = esc(e.message); cl = "ko"; }
+    attente = false; dessinerM();
+  }
+  async function supprimer() {
+    if (!confirmer) { confirmer = true; msg = ""; dessinerM(); return; }
+    const b = ZONE.querySelector("[data-sup]"); b.disabled = true; b.textContent = "Suppression…";
+    try { const r = await appelSignal("signalements_menage", { code: CODE, etape: "supprimer", ids: [...coche] }); const m = "✅ " + (r.message || "Supprimé."); await lire(); msg = esc(m); cl = "ok"; dessinerM(); dispatchEvent(new Event("pav-signalements")); }
+    catch (e) { confirmer = false; msg = esc(e.message); cl = "ko"; dessinerM(); }
+  }
+  dessinerM();
 }
 
 /* ── Demandes de référent de quartier (15/12) : un habitant propose son aide ; accepter lui envoie son accès par e-mail

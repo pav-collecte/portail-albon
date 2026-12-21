@@ -63,7 +63,7 @@ export async function repondre({ action, code }) {
 /* Signalements (démonstration) : rien n'est envoyé, l'état vit le temps de la page. */
 const VIGN = c => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="${c}"/><ellipse cx="190" cy="170" rx="70" ry="24" fill="#222"/></svg>`);
 const ilya = h => new Date(Date.now() - h * 3600000).toISOString();
-const SIG = [
+let SIG = [
   { id: "0142", date: ilya(.1), categorie: "route", nom: "Route, trottoir", lat: 45.2449, lon: 4.8603, precision: 6, adresse: "Rue du Lavoir", commentaire: "Trou profond", etat: "recu", compteur: 1, priorite: "normale", vignette: VIGN("#5a6067") },
   { id: "0139", date: ilya(20), categorie: "eclairage", nom: "Éclairage", lat: 45.2465, lon: 4.8571, precision: 9, adresse: "Place de l'Église", commentaire: "", etat: "recu", compteur: 5, priorite: "urgente", vignette: VIGN("#39424d"), email: true },
   { id: "0137", date: ilya(48), categorie: "depot", nom: "Dépôt sauvage", lat: 45.2401, lon: 4.8655, precision: 12, adresse: "Chemin des Vignes", commentaire: "Gravats", etat: "encours", compteur: 3, priorite: "haute", vignette: VIGN("#6b5e4e"), par: "Paul" },
@@ -108,12 +108,14 @@ export async function repondreSignal(b) {
   if (b.action === "referent_etat") return { ok: true, etat: "aucune" };
   if (b.action === "agent_contacts") { const p = PERSONNES[String(b.code || "").trim().toUpperCase()]; return p && !p.droits.includes("referent") ? { ok: true, agent: true, nom: p.nom, appels: [{ nom: "le maire", tel: "0600000000" }, { nom: "le responsable technique", tel: "0611111111" }] } : { ok: false, message: "Code inconnu." }; }
   if (b.action === "referent_decider") { const x = REFS.find(y => y.code === b.ref); REFS = REFS.filter(y => y !== x); return { ok: true, lien: x && b.decision === "accepter" ? "https://appli.exemple.fr/#code=" + x.code : "", nom: x && x.nom, message: x ? (b.decision === "accepter" ? x.nom + " est référent : son accès lui est envoyé par e-mail." : "Demande refusée : le prénom et l'e-mail sont effacés.") : "Demande introuvable." }; }
-  const equipe = ["signalements_liste", "signalement_photo", "signalement_maj", "vignette"];
+  const equipe = ["signalements_liste", "signalements_menage", "signalement_photo", "signalement_maj", "vignette"];
   if (equipe.includes(b.action)) {
     const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
     if (!p) return { ok: false, message: "Code inconnu." };
     if (b.action === "signalements_liste" && b.compte) { const o = SIG.filter(x => !["regle","refuse","transmis","annule"].includes(x.etat)); return { ok: true, nouveaux: o.filter(x => x.etat === "recu").length, ouverts: o.length, urgents: o.filter(x => x.priorite === "urgente").length, demandes: REFS.length, messages: MSGS.slice(LU.mairie).filter(m => m.de === "referent").length }; }
-    if (b.action === "signalements_liste") return { ok: true, signalements: SIG, referents: REFS };
+    if (b.action === "signalements_menage") { if (b.etape === "supprimer") { const n = SIG.filter(x => b.ids.includes(x.id)).length; SIG = SIG.filter(x => !b.ids.includes(x.id)); return { ok: true, supprimes: n, message: n + " signalement(s) supprimé(s)." }; }
+      return { ok: true, avant: 0, signalements: SIG.map(x => ({ id: x.id, date: x.date, nom: x.nom || x.categorie, adresse: x.adresse, commentaire: x.commentaire, etat: x.etat, fichiers: 1, source: x.source || "habitant" })) }; }
+    if (b.action === "signalements_liste") return { ok: true, signalements: SIG, referents: REFS, menage: true };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (b.action === "signalement_photo") return { ok: true, photo: b.apres ? (s.vignette_apres || "") : s.vignette };
     if (b.action === "vignette") return { ok: true, photo: b.quoi === "apres" ? (s.vignette_apres || "") : s.vignette };

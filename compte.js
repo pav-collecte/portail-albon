@@ -104,6 +104,7 @@ function parametres(P) {
       + `</div><button type="submit" class="eq-btn eq-plein eq-large">Enregistrer mes points suivis</button></form>`
       : P && !P.ok ? `<p class="al-msg ko">${esc(P.erreur || P.message || "Paramètres indisponibles pour le moment.")}</p>` : "")
     + (gerer ? `<h3 class="eq-h">L'équipe</h3><button type="button" class="eq-btn eq-large" data-gerer>👥 Gérer l'équipe (droits, accès, quartiers, points suivis)</button>` : "")
+    + (gerer && (S.droits || []).includes("signalements") ? `<h3 class="eq-h">Signalements</h3><button type="button" class="eq-btn eq-large" data-menage-sig>🧹 Ménage des signalements d'essai</button>` : "")
     + `<p class="petit al-aide compte-note">Les réglages de la commune (tuiles, alertes, barème, points de collecte) restent dans la console.</p>`;
   const fp = ZONE.querySelector("[data-points]");
   if (fp) {
@@ -114,6 +115,8 @@ function parametres(P) {
       try { const r = await appelEquipe("moi_points", { code: S.code, points: [...fp.querySelectorAll("input:checked")].map(x => x.value) }); if (r.ok === false) throw new Error(r.message); dire("✓ " + r.message, "ok"); }
       catch (er) { dire(er.message, "ko"); } bt.disabled = false; };
   }
+  const bm = ZONE.querySelector("[data-menage-sig]");
+  if (bm) bm.onclick = () => { fermer(); import("./signalements-equipe.js").then(m => m.ouvrirMenage(S.code)); };
   const bg = ZONE.querySelector("[data-gerer]");
   if (bg) bg.onclick = () => { fermer(); const t = document.querySelector("[data-equipe-gerer]"); if (t) t.click(); };
 }
