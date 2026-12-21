@@ -51,7 +51,7 @@ export const HABITANTS = [
  * (réponse du serveur, d'après l'onglet Agents). Le code est transmis à l'appli après « # » (#code=…),
  * comme le font déjà les liens d'accès : il n'est jamais envoyé au serveur qui héberge les pages. */
 export const OUTILS = [
-  { id: "collecte", titre: "Tournée Collecte", icone: "collecte" },
+  { id: "collecte", titre: "Prendre photo poubelles", icone: "collecte" },
   { id: "agenda", titre: "Agenda de l'équipe", icone: "agenda" },
   { id: "salles", titre: "Gestion des salles", icone: "gestion" },
 ];

@@ -69,7 +69,7 @@ function dessiner(message) {
 }
 
 /* ── Demandes de référent de quartier (15/12) : un habitant propose son aide ; accepter lui envoie son accès par e-mail
- * (Tournée Collecte pour la météo des points de tri + « Mon quartier ») ; refuser efface son prénom et son e-mail. ── */
+ * (« Prendre photo poubelles » pour la météo des points de tri + « Mon quartier ») ; refuser efface son prénom et son e-mail. ── */
 let REFS = [];
 function demandesRef() {
   if (!REFS.length) return "";
