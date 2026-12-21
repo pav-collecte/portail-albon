@@ -623,6 +623,9 @@ html.clavier #chat .chat-saisie { padding: 6px 10px; }
 .sg-vignette { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; background: var(--line); }
 .sg-ou { display: flex; flex-direction: column; gap: 2px; font-size: 15px; } .sg-ou .petit { color: var(--muted); }
 .sg-q { margin: 4px 0 0; font-size: 18px; }
+.sg-mot-libre { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; } .sg-mot-libre b { font-size: 16px; color: var(--texte, #1F2A26); }
+.sg-mot-libre textarea { width: 100%; box-sizing: border-box; border: 1px solid #D8DCD7; border-radius: 12px; padding: 10px; font: inherit; font-size: 16px; }
+.sg-envoyer { width: 100%; min-height: 54px; font-size: 18px; margin-top: 6px; } .sg-envoyer:disabled { opacity: .7; }
 /* Invitation à toucher une catégorie (demande de sixtine du 15/12) : les boutons « respirent » doucement, l'un après l'autre,
  * jusqu'au premier choix. */
 .sg-cats.invite:not(:has([aria-pressed="true"])) .sg-cat { animation: sg-invite 2.4s ease-in-out infinite; }

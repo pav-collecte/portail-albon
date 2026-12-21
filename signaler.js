@@ -285,7 +285,7 @@ function brancherTraiter(apres) {
 
 function formulaire(b) {
   BR = b;
-  let mot = !!b.commentaire, adr = null, demande = false, attendue = "";
+  let adr = null, demande = false, attendue = false, envoyerAvec = () => {};
   const cats = categories(CONF);
   /* « Autre » (16/12, sixtine) : la tuile n'envoie pas tout de suite ; elle ouvre des motifs proposés (catégories au-delà des
    * 6 tuiles + idées courantes) et une zone de texte bien visible « Décrivez le problème », puis « Envoyer ». */
@@ -299,20 +299,16 @@ function formulaire(b) {
       <label class="petit">Ou décrivez le lieu en une ligne<input data-lieu maxlength="160" placeholder="Rue, lieu-dit, repère…" value="${esc(b.lieu || "")}"></label>
     </div>
     <div class="sg-agent" data-agent hidden></div>
-    <h3 class="sg-q">C'est quoi le problème ?</h3>
+    <h3 class="sg-q">1. C'est quoi le problème ?</h3>
     <div class="sg-cats invite">${cats.slice(0, TUILES_CAT).map(c => `<button type="button" class="sg-cat" data-cat="${esc(c.id)}">${dessin(c)}<span>${esc(c.nom)}</span></button>`).join("")}</div>
     ${!tuileAutre && cats.length > TUILES_CAT ? `<label class="sg-plus"><span>Autre problème :</span><select data-cat-liste><option value="">choisir dans la liste…</option>${cats.slice(TUILES_CAT).map(c => `<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join("")}</select></label>` : ""}
     <div class="sg-autre" data-zone-autre hidden>
-      <p class="sg-autre-titre">Précisez le problème</p>
+      <p class="sg-autre-titre">Précisez : touchez une idée, ou écrivez ci-dessous</p>
       <div class="sg-motifs">${motifs.map(m => `<button type="button" class="sg-motif" data-motif="${esc(m.id || "")}" data-texte-motif="${esc(m.nom)}">${esc(m.nom)}</button>`).join("")}</div>
-      <label class="sg-autre-label">✏️ Décrivez le problème en quelques mots<textarea data-texte-autre rows="3" maxlength="500" placeholder="Ex. : banc cassé devant l'école, fuite d'eau sur le trottoir…"></textarea></label>
-      <button type="button" class="al-publier" data-envoyer-autre>Envoyer</button>
     </div>
-    <p class="petit al-aide" data-aide>Touchez le bon bouton : c'est envoyé.</p>
-    <button type="button" class="lien-clair sg-lien" data-mot>+ Ajouter un mot (facultatif)</button>
-    <div data-zone-mot hidden><label class="petit">Votre message<textarea data-texte rows="3" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label></div>
+    <label class="petit sg-mot-libre"><b data-mot-titre>2. Un mot pour la mairie (facultatif)</b><textarea data-texte rows="2" maxlength="500" placeholder="Ex. : trou profond, dangereux pour les vélos">${esc(b.commentaire || "")}</textarea></label>
     <p class="al-msg ko" data-erreur hidden></p>
-    <button type="button" class="al-publier" data-envoyer hidden>Envoyer</button>
+    <button type="button" class="al-publier sg-envoyer" data-envoyer>📤 Envoyer à la mairie</button>
     <button type="button" class="lien-clair sg-lien sg-annuler" data-suppr>Supprimer cette photo (ne pas l'envoyer)</button>
     <p class="petit al-aide sg-rgpd">La photo reste sur ce téléphone tant qu'elle n'est pas partie. Aucun nom n'est demandé. La photo et le lieu servent seulement à la mairie pour intervenir, puis sont effacés. Évitez de photographier des personnes.</p>`;
   const q = s => ZONE.querySelector(s), ou = q("[data-ou]"), err = q("[data-erreur]"), zl = q("[data-zone-lieu]"), champLieu = q("[data-lieu]");
@@ -325,11 +321,11 @@ function formulaire(b) {
       ou.querySelector("[data-corriger]").onclick = () => { zl.hidden = false; ouvrirCarte(); };
       if (!adr && !demande) { demande = true; adresse(POS).then(a => { adr = a; maj(); }); }
       if (!approx && q("[data-carte-zone]").hidden) zl.hidden = true;
-      if (attendue) { const c = attendue; attendue = ""; envoyerAvec(c); }
+      if (attendue) { attendue = false; envoyerAvec(); }
     } else if (GPS.etat === "introuvable") {
       ou.innerHTML = `<b>Position introuvable</b><span class="petit">${esc(GPS.raison || "")} Placez le point sur la carte ou décrivez le lieu.</span>`;
       zl.hidden = false;
-      if (attendue) { attendue = ""; dire("Indiquez où c'est : placez le point sur la carte (envoi aussitôt validé), ou décrivez le lieu puis « Envoyer »."); q("[data-envoyer]").hidden = false; }
+      if (attendue) { attendue = false; envoyerAvec(); }
     } else ou.innerHTML = `<b>Recherche de la position…</b><span class="petit">Restez sur place un instant. Vous pouvez déjà choisir la catégorie.</span>`;
   };
   maj();
@@ -359,62 +355,52 @@ function formulaire(b) {
     POS = { lat: +ll.lat.toFixed(6), lon: +ll.lng.toFixed(6), precision: 0, manuel: true }; GPS = { etat: "carte" };
     BR.pos = POS; garderBrouillon(); adr = null; demande = false;
     q("[data-carte-zone]").hidden = true; zl.hidden = true; maj();
-    if (choisie && !mot) envoyerAvec(choisie);
   };
-  champLieu.oninput = () => { BR.lieu = champLieu.value.trim(); garderBrouillon(); dire(""); if (!mot) { q("[data-envoyer]").hidden = BR.lieu.length < 3 || !!(POS && POS.lat); } };
-  let choisie = b.categorie || "";
-  const envoyerAvec = async cat => {
-    debloquerSon(); choisie = cat; BR.categorie = cat; garderBrouillon();
-    ZONE.querySelectorAll("[data-cat]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.cat === cat)));
+  /* Démarche simplifiée (21/12, sixtine : « on n'arrive plus à envoyer… simplifier au maximum ») : plus de modes.
+   * 1. on touche la catégorie (elle se colore ; « Autre » montre des idées) ; 2. un mot (facultatif, demandé pour « Autre ») ;
+   * 3. UN seul bouton « Envoyer », toujours visible. Le lieu n'est demandé que si le GPS n'a rien donné. */
+  let choisie = b.categorie || "", motif = null;
+  const za = q("[data-zone-autre]"), texte = q("[data-texte]"), btn = q("[data-envoyer]");
+  const estAutre = c => !!tuileAutre && c === tuileAutre.id;
+  const marquer = () => {
+    ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y.dataset.cat === choisie)));
+    za.hidden = !estAutre(choisie);
+    q("[data-mot-titre]").textContent = estAutre(choisie) ? "2. Décrivez le problème en quelques mots" : "2. Un mot pour la mairie (facultatif)";
+    texte.placeholder = estAutre(choisie) ? "Ex. : banc cassé devant l'école, fuite d'eau sur le trottoir…" : "Ex. : trou profond, dangereux pour les vélos";
+  };
+  const choisir = c => { choisie = c; BR.categorie = c; garderBrouillon(); if (!estAutre(c)) motif = null; dire(""); marquer(); };
+  ZONE.querySelectorAll("[data-cat]").forEach(x => x.onclick = () => { debloquerSon(); choisir(x.dataset.cat); if (estAutre(x.dataset.cat)) za.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+  const liste = q("[data-cat-liste]");
+  if (liste) { if (choisie && [...liste.options].some(o => o.value === choisie)) liste.value = choisie; liste.onchange = () => { if (liste.value) choisir(liste.value); }; }
+  za.querySelectorAll("[data-texte-motif]").forEach(x => x.onclick = () => {
+    const deja = x.getAttribute("aria-pressed") === "true";
+    za.querySelectorAll("[data-texte-motif]").forEach(y => y.setAttribute("aria-pressed", "false"));
+    motif = deja ? null : { id: x.dataset.motif, nom: x.dataset.texteMotif };
+    if (motif) x.setAttribute("aria-pressed", "true"); dire("");
+  });
+  texte.oninput = () => { BR.commentaire = texte.value; garderBrouillon(); dire(""); };
+  champLieu.oninput = () => { BR.lieu = champLieu.value.trim(); garderBrouillon(); dire(""); };
+  marquer();
+  const pret = () => { btn.disabled = false; btn.textContent = "📤 Envoyer à la mairie"; };
+  envoyerAvec = async () => {
+    debloquerSon();
+    if (!choisie) { dire("Touchez d'abord le type de problème (étape 1)."); q(".sg-cats").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    const t = texte.value.trim();
+    if (estAutre(choisie) && !motif && t.length < 3) { dire("Touchez une idée ou décrivez le problème en quelques mots."); texte.focus(); return; }
+    // « Autre » : une idée qui est une catégorie de la commune → cette catégorie ; une idée simple → en tête du message.
+    const cat = estAutre(choisie) && motif && motif.id ? motif.id : choisie;
+    const commentaire = estAutre(choisie) && motif && !motif.id ? motif.nom + (t ? " : " + t : "") : t;
     const lieu = champLieu.value.trim();
     if (!(POS && POS.lat) && lieu.length < 3) {
-      if (GPS.etat === "cherche") { attendue = cat; ou.innerHTML = `<b>Encore un instant…</b><span class="petit">Recherche de la position (quelques secondes au plus).</span>`; return; }
-      zl.hidden = false; dire("Indiquez où c'est : placez le point sur la carte (envoi aussitôt validé), ou décrivez le lieu puis « Envoyer »."); q("[data-envoyer]").hidden = false; return;
+      if (GPS.etat === "cherche") { attendue = true; btn.disabled = true; btn.textContent = "Recherche de la position…"; ou.innerHTML = `<b>Encore un instant…</b><span class="petit">Recherche de la position (quelques secondes au plus), puis c'est envoyé.</span>`; return; }
+      pret(); zl.hidden = false;
+      dire("Indiquez où c'est : placez le point sur la carte, ou décrivez le lieu en une ligne, puis « Envoyer ».");
+      zl.scrollIntoView({ block: "nearest", behavior: "smooth" }); return;
     }
-    await envoyer({ categorie: cat, commentaire: q("[data-texte]").value.trim(), lieu, adresse: adr ? adr.rue : "" });
+    btn.disabled = true; btn.textContent = "Envoi…";
+    await envoyer({ categorie: cat, commentaire, lieu, adresse: adr ? adr.rue : "" });
   };
-  const za = q("[data-zone-autre]"), ta = q("[data-texte-autre]");
-  let motif = null;
-  const ouvrirAutre = () => {
-    za.hidden = false; q("[data-mot]").hidden = true; q("[data-zone-mot]").hidden = true; q("[data-envoyer]").hidden = true;
-    q("[data-aide]").textContent = "Touchez un motif ou écrivez le vôtre, puis « Envoyer ».";
-    ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y.dataset.cat === tuileAutre.id)));
-    za.scrollIntoView({ block: "start", behavior: "smooth" });
-  };
-  za.querySelectorAll("[data-texte-motif]").forEach(b => b.onclick = () => {
-    const deja = b.getAttribute("aria-pressed") === "true";
-    za.querySelectorAll("[data-texte-motif]").forEach(y => y.setAttribute("aria-pressed", "false"));
-    motif = deja ? null : { id: b.dataset.motif, nom: b.dataset.texteMotif };
-    if (motif) b.setAttribute("aria-pressed", "true"); dire("");
-  });
-  ta.oninput = () => { BR.commentaire = ta.value; garderBrouillon(); dire(""); };
-  q("[data-envoyer-autre]").onclick = () => {
-    const t = ta.value.trim();
-    if (!motif && t.length < 3) { dire("Touchez un motif ou décrivez le problème en quelques mots."); ta.focus(); return; }
-    // Motif = catégorie de la commune → cette catégorie ; motif proposé (idée) → catégorie « Autre », motif en tête du commentaire.
-    const cat = motif && motif.id ? motif.id : tuileAutre.id;
-    q("[data-texte]").value = motif && !motif.id ? motif.nom + (t ? " : " + t : "") : t;
-    envoyerAvec(cat);
-  };
-  ZONE.querySelectorAll("[data-cat]").forEach(x => { if (x.dataset.cat === choisie) x.setAttribute("aria-pressed", "true"); x.onclick = () => {
-    if (tuileAutre && x.dataset.cat === tuileAutre.id) return ouvrirAutre();
-    za.hidden = true; motif = null;
-    if (!mot) return envoyerAvec(x.dataset.cat);
-    choisie = x.dataset.cat; BR.categorie = choisie; garderBrouillon(); ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", String(y === x)));
-  }; });
-  // Liste « Autre problème » (catégories au-delà des 6 tuiles, 15/12) : même effet qu'un appui sur une tuile.
-  const liste = q("[data-cat-liste]");
-  if (liste) { if (choisie && [...liste.options].some(o => o.value === choisie)) liste.value = choisie;
-    liste.onchange = () => { const v = liste.value; if (!v) return; if (!mot) return envoyerAvec(v);
-      choisie = v; BR.categorie = v; garderBrouillon(); ZONE.querySelectorAll("[data-cat]").forEach(y => y.setAttribute("aria-pressed", "false")); }; }
-  const ouvrirMot = () => {
-    mot = true; q("[data-mot]").hidden = true; q("[data-zone-mot]").hidden = false; q("[data-envoyer]").hidden = false;
-    q("[data-aide]").textContent = "Choisissez la catégorie, écrivez votre mot, puis « Envoyer ».";
-  };
-  q("[data-mot]").onclick = () => { ouvrirMot(); q("[data-texte]").focus(); };
-  if (mot) ouvrirMot();
-  q("[data-texte]").oninput = e => { BR.commentaire = e.target.value; garderBrouillon(); };
-  q("[data-envoyer]").onclick = () => { if (!choisie) { dire("Choisissez d'abord la catégorie."); return; } envoyerAvec(choisie); };
+  btn.onclick = () => envoyerAvec();
 }
 
 async function envoyer(s) {
