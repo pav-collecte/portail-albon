@@ -129,7 +129,7 @@ function envoiSuivi(url, corps, progres) {
  * source n8n/construire_equipe.py). Réservé à l'administrateur de la commune. */
 // Changement réussi dans « Gérer l'équipe » (19/12, sixtine : son droit retiré ne disparaissait qu'après rechargement) :
 // l'écran « Mes outils » se redessine aussitôt (événement « pav-equipe-change » écouté par equipe.js).
-const EQ_LECTURES = new Set(["equipe_liste", "equipe_acces"]);
+const EQ_LECTURES = new Set(["equipe_liste", "equipe_acces", "moi_profil"]);
 export async function appelEquipe(action, donnees = {}) {
   const r = await appelEquipeBrut(action, donnees);
   if (!EQ_LECTURES.has(action) && !(r && r.ok === false)) { try { window.dispatchEvent(new CustomEvent("pav-equipe-change", { detail: { action } })); } catch {} }

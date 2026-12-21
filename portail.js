@@ -8,6 +8,7 @@ import * as serveur from "./serveur.js";
 import * as nouvelles from "./nouvelles.js";
 import * as alertes from "./alertes.js";
 import * as equipe from "./equipe.js";
+import * as compte from "./compte.js";
 import * as chat from "./chat.js";
 import * as installation from "./install.js";
 import * as signaler from "./signaler.js";
@@ -82,6 +83,7 @@ async function demarrer() {
   if (logo && /^(https:\/\/|\.\/|[\w-]+\.(png|jpe?g|svg|webp)$)/i.test(logo)) { const im = $("#logo"); im.src = logo; im.alt = "Logo " + nomMairie(nom); im.hidden = false; }
   $("#demo").hidden = !demo;
   installation.brancher($("#bandeau-installer"), $("#pied-installer"));
+  compte.brancher(document.querySelector(".tete"));   // 21/12 : 👤 Mon compte et ⚙️ Paramètres en haut à droite
   // Version du code chargé (écrite à la diffusion) dans le pied de page ; si le serveur en a une plus récente,
   // bandeau « Nouvelle version » : un appui vide la copie gardée sur l'appareil et recharge (15/12, sixtine).
   if (/^[\w.-]{1,40}$/.test(VERSION) && VERSION !== "__" + "VERSION__") $(".pied").firstChild.textContent += " · version " + VERSION.replace(/^pilote-/, "");
@@ -162,7 +164,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-1967998";
+const VERSION = "pilote-aa93f0d";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {

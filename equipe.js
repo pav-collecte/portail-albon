@@ -69,12 +69,19 @@ function placer(el, enTete) {
 }
 
 // Redessin de « Mes outils » après un changement dans « Gérer l'équipe » (droits ou tuiles de la personne connectée).
+/* Session pour l'en-tête (21/12, compte.js : 👤 Mon compte et ⚙️ Paramètres en haut à droite). */
+let SESSION = null;
+const session = s => { SESSION = s; try { window.dispatchEvent(new CustomEvent("pav-session", { detail: s })); } catch {} };
+export const sessionActuelle = () => SESSION;
+/* Utiliser un autre code (Mon compte) : l'accès actuel est gardé pour « Basculer », puis l'écran est redessiné. */
+export function utiliserCode(c) { changer(String(c || "").trim().toUpperCase()); try { window.dispatchEvent(new Event("pav-code")); } catch {} }
+export function seDeconnecter() { const b = DERNIER && DERNIER.el && DERNIER.el.querySelector("[data-sortir]"); if (b) b.click(); }
 let DERNIER = null, ECOUTE_EQ = false;
 export async function afficher(el, porte) {
   DERNIER = { el, porte };
   if (!ECOUTE_EQ) { ECOUTE_EQ = true; window.addEventListener("pav-equipe-change", () => { if (DERNIER && lire()) { oublierLectures(); afficher(DERNIER.el, DERNIER.porte); } }); }
   const code = lire();
-  if (!code) { porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
+  if (!code) { session(null); porte.hidden = false; el.hidden = true; el.innerHTML = ""; rubrique(false);
     // iPhone (20/12, sixtine : « le raccourci ne garde pas le code ») : l'appli posée sur l'écran d'accueil n'a pas la mémoire
     // de Safari. À sa première ouverture, la saisie du code est ouverte d'office, avec « Coller » (code copié avant l'ajout).
     if (navigator.standalone === true && !SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden && !sessionStorage.getItem("pav-porte-vue")) { try { sessionStorage.setItem("pav-porte-vue", "1"); } catch {}
@@ -96,8 +103,9 @@ export async function afficher(el, porte) {
     // Code refusé : si un autre accès est gardé (ex. référent), on y revient au lieu de tout perdre.
     const a = autre(); garderAutre(null); ecrire(a && a !== code ? a : null);
     if (a && a !== code) { ERREUR = "Ce code n'est pas reconnu : vous êtes revenu à votre accès précédent."; return afficher(el, porte); }
-    el.hidden = true; porte.hidden = false; rubrique(false); return; }
+    el.hidden = true; porte.hidden = false; rubrique(false); session(null); return; }
   rubrique(true);
+  session({ code, nom: p.nom || "", role: p.role || "", droits: p.droits || [], email: p.email || "" });
   const questions = (p.droits || []).includes("chatbot") && !!(CONF.chatbot && CONF.chatbot.cle);
   const gerer = (p.droits || []).includes("equipe");
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
