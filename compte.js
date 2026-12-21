@@ -5,6 +5,7 @@
  * (ils restent dans la console). Serveur : actions moi_profil, moi_modifier, moi_points du workflow « équipe ». */
 import { appelEquipe } from "./serveur.js";
 import * as equipe from "./equipe.js";
+import * as jeu from "./jeu.js";
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const sansAccent = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -17,6 +18,7 @@ const ICO_PARAM = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="
 const referentSeul = s => !!s && (s.droits || []).includes("referent") && !(s.droits || []).some(d => AUTRES.includes(d));
 const codeAdmin = s => !!s && /^ADMIN/i.test(s.code || "");
 
+const lienCollecte = () => { const a = document.querySelector('[data-outil="collecte"]'); return a ? a.href : ""; };
 export function brancher(tete) {
   if (!tete || tete.querySelector(".tete-actions")) return;
   const box = document.createElement("div"); box.className = "tete-actions"; box.hidden = true;
@@ -63,9 +65,11 @@ function compte(P) {
       + `<button type="submit" class="eq-btn eq-plein eq-large">Enregistrer ma fiche</button></form>`
     : codeAdmin(S) ? `<p class="petit al-aide">Vous êtes entré avec le code administrateur commun : il n'a pas de fiche personnelle.</p>`
     : `<p class="al-msg ko">${esc((P && (P.erreur || P.message)) || "Fiche indisponible pour le moment.")}</p>`;
+  let JEU = "";
   const dessiner = () => {
     ZONE.innerHTML = `<p class="petit al-aide">${esc(S.nom || "")}${S.role ? " · " + esc(S.role) : ""}</p><div class="al-msg" data-msg hidden></div>`
       + `<h3 class="eq-h">Ma fiche</h3>` + fiche
+      + JEU
       + `<h3 class="eq-h">Mon code d'accès</h3><div class="eq-carte"><div class="eq-code"><span>🔑 <b>${esc(voir ? code : "••••••" + code.slice(-2))}</b></span>`
       + `<span><button type="button" class="eq-btn" data-voir>${voir ? "Masquer" : "Afficher"}</button> <button type="button" class="eq-btn" data-copier>Copier</button></span></div>`
       + (codeAdmin(S) ? "" : `<div class="compte-qr"><svg data-qr role="img" aria-label="QR code personnel"></svg></div><p class="petit">À scanner avec un autre téléphone ou une tablette : l'appli s'y ouvre déjà connectée. Ce QR vaut accès : ne le montrez qu'à vous-même.</p>`)
@@ -88,8 +92,11 @@ function compte(P) {
       if (c === code) return dire("C'est déjà votre code.", "ko");
       fermer(); equipe.utiliserCode(c); };
     ZONE.querySelector("[data-sortir]").onclick = () => { fermer(); equipe.seDeconnecter(); };
+    const bj = ZONE.querySelector("[data-jeu-ouvrir]"); if (bj) bj.onclick = () => { fermer(); jeu.ouvrir(S.code, lienCollecte()); };
   };
   dessiner();
+  // 🏆 Jeu Collecte (21/12) : carte ajoutée dès que le classement est lu (seulement pour un joueur).
+  if ((S.droits || []).includes("collecte") && !codeAdmin(S)) jeu.lire(S.code).then(j => { const h = jeu.carte(j); if (h && !FEN.hidden && TITRE.textContent === "Mon compte") { JEU = h; dessiner(); } }).catch(() => {});
 }
 
 /* ── ⚙️ Paramètres (élus et agents) ── */

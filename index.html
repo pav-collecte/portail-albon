@@ -370,6 +370,25 @@ html.modal-ouverte, html.modal-ouverte body { overflow: hidden; }
 .al-actions { display: flex; gap: 8px; }
 .al-actions button { flex: 1; min-height: 44px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; font-weight: 600; font-size: 14px; line-height: 1; font-family: inherit; cursor: pointer; }
 .al-actions button.danger { background: #B3261E; color: #fff; border-color: #B3261E; }
+.eq-carte.jeu-carte { display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; border: 2px solid #E8B000; background: linear-gradient(135deg, rgba(232,176,0,.16), rgba(232,176,0,.03)); }
+.jeu-masc { font-size: 2.2rem; line-height: 1; } .jeu-masc.grand { font-size: 3rem; }
+.jeu-t { flex: 1; display: flex; flex-direction: column; gap: 2px; } .jeu-t small, .jeu-moi small { color: #5d6a66; font-size: 13px; } .jeu-fl { font-size: 1.6rem; color: #5d6a66; }
+.jeu-moi { display: flex; flex: none; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(232,176,0,.18), rgba(232,176,0,.04)); border: 2px solid #E8B000; }
+.jeu-moi > div { display: flex; flex-direction: column; gap: 2px; }
+.jeu-piste { position: relative; flex: none; height: 40px; margin: 22px 4px 6px; border-bottom: 3px dashed #C9CEC8; }
+.jeu-piste i { position: absolute; bottom: 2px; transform: translateX(-50%); font-style: normal; font-size: 1.3rem; } .jeu-piste i.moi { font-size: 1.9rem; z-index: 2; }
+.jeu-go { display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 12px 0 4px; }
+.jeu-cl { list-style: none; margin: 4px 0; padding: 0; } .jeu-cl li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-bottom: 1px solid #EEF0ED; }
+.jeu-cl li.moi { background: rgba(232,176,0,.14); border-radius: 10px; font-weight: 600; } .jeu-cl .r { width: 28px; text-align: center; } .jeu-cl .m { font-size: 1.3rem; } .jeu-cl .p { flex: 1; } .jeu-cl em { font-style: normal; color: #5d6a66; font-weight: 400; }
+.jeu-gains { list-style: none; margin: 4px 0; padding: 0; } .jeu-gains li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid #EEF0ED; }
+.jeu-gains .p { min-width: 46px; text-align: center; font-weight: 700; color: #1F6B3A; font-size: 1.05rem; } .jeu-gains small { display: block; color: #5d6a66; font-size: 13px; }
+.jeu-barres { display: flex; flex: none; align-items: flex-end; gap: 6px; height: 96px; box-sizing: border-box; margin: 6px 0 14px; padding-bottom: 18px; position: relative; }
+.jeu-barres span { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+.jeu-barres i { display: block; width: 70%; min-height: 2px; background: #1F3A2E; border-radius: 4px 4px 0 0; }
+.jeu-barres.jours i { background: #C9D6CE; width: 80%; } .jeu-barres.jours i.m { position: absolute; bottom: 0; width: 80%; background: #E8B000; }
+.jeu-barres small { position: absolute; bottom: -18px; font-size: 11px; color: #5d6a66; }
+.jeu-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 3px 0 8px; vertical-align: middle; } .jeu-leg i.c { background: #C9D6CE; } .jeu-leg i.m { background: #E8B000; }
+.jeu-pastille { font-size: 1.3rem; }
 .sg-menage-lien { margin: 18px 0 6px; text-align: center; }
 .sg-men-b { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .sg-men-b input[type=search] { flex: 1; min-width: 150px; min-height: 40px; padding: 0 10px; border: 1px solid #D8DCD7; border-radius: 10px; font: inherit; }

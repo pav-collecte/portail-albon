@@ -150,3 +150,18 @@ async function appelEquipeBrut(action, donnees = {}) {
     return j;
   });
 }
+
+/* 🏆 Jeu Collecte (21/12) : webhook pav-jeu, à côté de pav-portail (workflow « PAV — jeu Collecte », n8n/construire_jeu.py). Lecture seule. */
+export async function appelJeu(donnees = {}) {
+  const corps = Object.assign({ commune: CONF.commune && CONF.commune.id }, donnees);
+  if (DEMO) return (await import("./mock.js")).repondreJeu(corps);
+  const url = String((CONF.portail && CONF.portail.endpoint) || "").replace(/pav-portail(\/?)$/, "pav-jeu$1");
+  if (!/pav-jeu\/?$/.test(url)) throw new Error("Serveur non configuré.");
+  let r;
+  try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }); }
+  catch { throw new Error("Pas de réseau : réessayez dans un instant."); }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error("Le serveur ne répond pas. Réessayez dans un instant.");
+  if (j.ok === false) throw new Error(j.message || "Jeu indisponible.");
+  return j;
+}

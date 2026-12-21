@@ -173,3 +173,18 @@ export async function repondreEquipe(c) {
   if (c.action === "equipe_retirer") { EQ.personnes = EQ.personnes.filter(x => x !== p); return etat(p.nom + " est retiré (démo)."); }
   return { ok: false, message: "Action inconnue." };
 }
+
+/* Jeu Collecte (démo). */
+export function repondreJeu(b) {
+  const p = PERSONNES[String(b.code || "").trim().toUpperCase()];
+  if (!p || !p.droits.includes("collecte")) return { ok: true, participe: false };
+  const now = Date.now(), J = 864e5, jour = t => new Date(t).toISOString().slice(0, 10);
+  return { ok: true, participe: true, nomMois: "décembre 2026", bareme: { releve: 10, signal: 5, rattrapage: 15, semaine: 20 }, seuil: 7,
+    classement: [{ rang: 1, pseudo: "Renard malin", score: 185, moi: false }, { rang: 2, pseudo: p.nom === "Marie" ? "Hérisson futé" : "Castor du stade", score: 140, moi: true }, { rang: 3, pseudo: "Loup gris", score: 60, moi: false }],
+    moi: { rang: 2, score: 140, pseudo: p.nom === "Marie" ? "Hérisson futé" : "Castor du stade", sur: 3, devant: { pseudo: "Renard malin", ecart: 46 } },
+    champions: { nomMois: "novembre 2026", podium: [{ rang: 1, pseudo: "Loup gris", score: 320 }, { rang: 2, pseudo: "Renard malin", score: 280 }] },
+    derniers: [{ t: new Date(now - 3600e3).toISOString(), code: "ALB-04", nom: "Place de la Mairie", pts: 30, quoi: ["relevé", "signalement", "rattrapage"] }, { t: new Date(now - 26 * 3600e3).toISOString(), code: "ALB-02", nom: "École", pts: 10, quoi: ["relevé"] }],
+    semaines: [0, 20, 40, 10, 60, 40].map((v, i) => ({ debut: jour(now - (5 - i) * 7 * J), pts: v, releves: v / 10 })),
+    jours: Array.from({ length: 14 }, (_, i) => ({ jour: jour(now - (13 - i) * J), commune: (i * 7) % 5 + 1, moi: i % 3 === 0 ? 1 : 0 })),
+    aRattraper: [{ code: "ALB-09", nom: "Stade", jours: 12 }] };
+}

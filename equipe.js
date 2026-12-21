@@ -127,6 +127,8 @@ export async function afficher(el, porte) {
     + (ERREUR ? `<p class="al-msg ko">${esc(ERREUR)}</p>` : "")
     + (outils.length || alertes || signal || quartier || questions || mails || gerer ? `<div class="grille-outils">${outils.map(t => `<a class="tuile-outil" data-outil="${esc(t.id)}" href="${esc(lienOutil(CONF.outils[t.id], code))}">`
       + `<span class="pastille sombre">${ICONES[t.icone]}</span><span>${esc(t.titre)}</span></a>`).join("")}`
+      // 🏆 Jeu Collecte (21/12) : tuile montrée seulement si la personne joue (lue juste après l'affichage).
+      + (outils.some(t => t.id === "collecte") && !/^ADMIN/i.test(code) ? `<button type="button" class="tuile-outil jeu-outil" data-jeu hidden><span class="pastille sombre jeu-pastille" aria-hidden="true">🏆</span><span>Jeu Collecte<small class="tuile-sous" data-jeu-sous></small></span></button>` : "")
       + (mails ? `<a class="tuile-outil" data-mails href="${esc(mails)}" target="_blank" rel="noopener" title="${esc(p.email || "Ma boîte mairie")}"><span class="pastille sombre">${ICONES.mails}</span><span>Mes mails</span></a>` : "")
       + (alertes ? `<button type="button" class="tuile-outil alerte-outil" data-alertes><span class="pastille sombre">${ALERTE_ICO}</span><span>Lancer une alerte</span></button>` : "")
       + (signal ? `<button type="button" class="tuile-outil" data-signalements><span class="pastille sombre">${SIGNAL_ICO}</span><span>Signalements</span></button>` : "")
@@ -152,6 +154,14 @@ export async function afficher(el, porte) {
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent
+  const bjeu = el.querySelector("[data-jeu]");
+  if (bjeu) import("./jeu.js").then(m => m.lire(code).then(j => {
+    if (!j || !j.participe || !j.moi || !bjeu.isConnected) return;
+    bjeu.hidden = false;
+    bjeu.querySelector("[data-jeu-sous]").textContent = m.mascotte(j.moi.pseudo) + " " + (j.moi.rang === 1 ? "1er" : j.moi.rang + "ᵉ") + " sur " + j.moi.sur + " · " + Number(j.moi.score || 0).toLocaleString("fr-FR") + " pts";
+    const a = el.querySelector('[data-outil="collecte"]');
+    bjeu.onclick = () => m.ouvrir(code, a ? a.href : "");
+  })).catch(() => {});
   const bge = el.querySelector("[data-equipe-gerer]");
   if (bge) bge.onclick = () => import("./equipe-gestion.js").then(m => m.ouvrir(CONF, code));
   if (OUVRIR === "equipe") { OUVRIR = ""; if (bge) bge.click(); }
