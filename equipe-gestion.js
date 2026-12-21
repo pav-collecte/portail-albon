@@ -109,6 +109,33 @@ function grille() {
 const adressePortail = code => location.origin + location.pathname.replace(/[^/]*$/, "") + "#code=" + encodeURIComponent(code);
 const texteAcces = (nom, lien) => `Bonjour ${String(nom || "").split(" ")[0]},\n\nVoici votre accès à l'appli de la mairie${nomCommune() ? " de " + nomCommune() : ""} : ${lien}\n\nOuvrez ce lien sur votre téléphone : vous êtes connecté tout de suite. Ensuite, ajoutez l'appli à votre écran d'accueil.\n\nGardez ce message pour vous : le lien contient votre code personnel.`;
 
+/* Quartier d'un référent (21/12, sixtine : « rajoute aussi dans Équipe ») : adresse trouvée par la Base Adresse Nationale
+ * (centre du cercle sur la carte des quartiers et de « Mon quartier ») et cercle de couverture ; comme dans la console. */
+const RAYONS = [[0, "Comme la commune (800 m par défaut)"]].concat([200, 300, 500, 800, 1000, 1500, 2000, 3000, 5000].map(m => [m, (m >= 1000 ? (m / 1000).toLocaleString("fr-FR") + " km" : m + " m") + " autour de l'adresse"]));
+const editeurQuartier = (adr, rayon) => `<label for="eq-qadr">Adresse de son quartier <span class="petit">(centre de son cercle sur la carte)</span></label>`
+  + `<div class="eq-qligne"><input id="eq-qadr" data-q-adr maxlength="200" autocomplete="off" placeholder="ex. 12 rue des Écoles" value="${esc(adr || "")}"><button type="button" class="eq-btn" data-q-trouver>📍 Trouver</button></div>`
+  + `<p class="petit" data-q-res>${adr ? "Quartier enregistré : " + esc(adr) : "Tapez une adresse puis « Trouver »."}</p>`
+  + `<label for="eq-qray">Cercle de couverture</label><select id="eq-qray" data-q-rayon>${RAYONS.map(([v, l]) => `<option value="${v}"${+rayon === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+function brancherQuartier(zone) {
+  let Q = null;
+  const adr = zone.querySelector("[data-q-adr]"), res = zone.querySelector("[data-q-res]"), bt = zone.querySelector("[data-q-trouver]");
+  if (!adr) return () => null;
+  adr.oninput = () => { Q = null; res.textContent = "Touchez « 📍 Trouver » pour placer le quartier."; };
+  const trouver = async () => {
+    const q = adr.value.trim(); if (q.length < 3) { res.textContent = "Adresse trop courte."; return; }
+    bt.disabled = true; res.textContent = "Recherche…";
+    try {
+      const j = await fetch("https://api-adresse.data.gouv.fr/search/?limit=1&q=" + encodeURIComponent(q + " " + nomCommune())).then(r => r.json());
+      const f = j && j.features && j.features[0];
+      if (!f || f.properties.score < 0.4) { Q = null; res.textContent = "Adresse introuvable : précisez-la."; }
+      else { Q = { adresse: f.properties.label, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }; adr.value = f.properties.label; res.textContent = "📍 " + f.properties.label; }
+    } catch { res.textContent = "Recherche impossible pour le moment (réseau)."; }
+    bt.disabled = false;
+  };
+  bt.onclick = trouver; adr.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); trouver(); } };
+  return () => Q ? Object.assign({}, Q, { rayon: +zone.querySelector("[data-q-rayon]").value || 0 }) : null;
+}
+
 function fiche(id, info) {
   const p = (DATA.personnes || []).find(x => x.id === id); if (!p) return grille();
   TITRE.textContent = p.nom;
@@ -121,6 +148,7 @@ function fiche(id, info) {
     + `<div class="eq-carte"><div>${p.role === "admin" ? "<b>Administrateur terrain</b> · " : ""}${p.email ? esc(p.email) : '<span class="petit">Pas d’e-mail enregistré</span>'}</div><div class="petit">${droits.map(esc).join(" · ")}</div>${off ? '<div class="eq-off">⏸ Accès suspendu</div>' : ""}</div>`
     // Code masqué (21/12, sixtine) : réservé à l'administrateur de la commune (droit « Gérer l'équipe ») ; affiché 20 s et copié sur demande.
     + (p.moi ? "" : `<div class="eq-carte eq-code"><span>🔑 Code : <b data-code-txt>••••••••</b></span><button type="button" class="eq-btn" data-code-voir>Afficher et copier</button></div>`)
+    + (ref && !p.moi ? `<h3 class="eq-h">Son quartier</h3><form class="eq-carte eq-form" data-quartier>${editeurQuartier(p.adresse, p.rayon)}<button type="submit" class="eq-btn eq-plein eq-large">Enregistrer le quartier</button></form>` : "")
     + `<h3 class="eq-h">Envoyer son accès</h3>`
     + `<div class="eq-envoi"><button type="button" class="eq-gros" data-env="mail">✉️<span>E-mail</span></button><button type="button" class="eq-gros" data-env="sms">💬<span>SMS</span></button><button type="button" class="eq-gros jaune" data-env="qr">▦<span>QR à montrer</span></button></div>`
     + `<form data-mail hidden class="eq-carte eq-mailf"><label for="eq-a">E-mail de ${esc(p.nom.split(" ")[0])}</label><input id="eq-a" type="email" required maxlength="120" autocomplete="off" value="${esc(p.email || "")}"><button type="submit" class="eq-btn eq-plein eq-large">✉️ Envoyer le mail</button><p class="petit">Le mail part de la mairie, mis en forme comme depuis la console (bouton, code, signature). L'envoi est noté dans le journal.</p></form>`
@@ -133,6 +161,16 @@ function fiche(id, info) {
       + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`);
   if (info) dire(info[0], info[1]);
   ZONE.querySelector("[data-retour]").onclick = () => grille();
+  const fq = ZONE.querySelector("[data-quartier]");
+  if (fq) { const lireQ = brancherQuartier(fq); const rayAvant = String(+p.rayon || 0);
+    fq.onsubmit = async e => { e.preventDefault(); let q = lireQ();
+      // Seul le cercle a changé : l'adresse enregistrée est gardée (sa position est déjà connue du serveur).
+      if (!q && p.adresse && fq.querySelector("[data-q-adr]").value.trim() === p.adresse && fq.querySelector("[data-q-rayon]").value !== rayAvant) q = { garder: true };
+      if (!q) { dire("Touchez « 📍 Trouver » pour placer le quartier.", "ko"); return; }
+      const bt = fq.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Enregistrement…";
+      try { DATA = await appelEquipe("equipe_quartier", { code: CODE, id: p.id, nom: p.nom, quartier: q.garder ? { garder: true, rayon: +fq.querySelector("[data-q-rayon]").value || 0 } : q }); fiche(p.id, ["✓ " + DATA.message, "ok"]); }
+      catch (er) { bt.disabled = false; bt.textContent = "Enregistrer le quartier"; dire(er.message, "ko"); }
+    }; }
   const acces = async () => (await appelEquipe("equipe_acces", { code: CODE, id: p.id, nom: p.nom })).code;
   const bcv = ZONE.querySelector("[data-code-voir]");
   if (bcv) bcv.onclick = async () => {
@@ -202,18 +240,19 @@ function ajouter() {
       + `<div class="eq-type" role="group" aria-label="Type"><button type="button" data-t="0" aria-pressed="${!ref}">👤 Élu ou agent</button><button type="button" data-t="1" aria-pressed="${ref}">⭐ Référent de quartier</button></div>`
       + `<form class="eq-form" data-f><label for="eq-nom">Prénom et nom</label><input id="eq-nom" name="nom" required maxlength="80" autocomplete="off">`
       + `<label for="eq-mail">E-mail <span class="petit">(facultatif, pour lui envoyer l'accès)</span></label><input id="eq-mail" name="email" type="email" autocomplete="off">`
-      + (ref ? `<p class="petit al-aide">Un référent a toujours son Espace référent (signaler, son quartier, dialogue avec la mairie). Jamais « Mes mails ». Son quartier se règle dans la console.</p>`
+      + (ref ? `<p class="petit al-aide">Un référent a toujours son Espace référent (signaler, son quartier, dialogue avec la mairie). Jamais « Mes mails ».</p>` + editeurQuartier("", 0)
         : (DATA.applis.agenda ? `<label for="eq-ag">Agenda</label><select id="eq-ag" name="agenda">${AG.map(([v, l]) => `<option value="${v}"${v === "oui" ? " selected" : ""}>${l}</option>`).join("")}</select>` : "")
         + (DATA.applis.salles ? `<label for="eq-sa">Salles</label><select id="eq-sa" name="salles">${SA.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>` : "")
         + (cols.length ? `<fieldset class="eq-outils"><legend>Tuiles de Mes outils</legend>${cols.map(c => `<label><input type="checkbox" name="o-${c.id}"${c.id === "mails" ? " checked" : ""}> ${esc(c.nom)}</label>`).join("")}</fieldset>` : ""))
       + `<button type="submit" class="eq-btn eq-plein eq-large">Ajouter</button></form>`;
     ZONE.querySelector("[data-retour]").onclick = () => grille();
     ZONE.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ref = b.dataset.t === "1"; dessiner(); });
-    const f = ZONE.querySelector("[data-f]");
+    const f = ZONE.querySelector("[data-f]"), lireQ = brancherQuartier(f);
     f.onsubmit = async e => {
       e.preventDefault();
       const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Ajout…";
       const corps = { code: CODE, nom: f.nom.value.trim(), email: f.email.value.trim(), referent: ref };
+      if (ref) { const q = lireQ(); if (q) corps.quartier = q; else if (f.querySelector("[data-q-adr]").value.trim()) { bt.disabled = false; bt.textContent = "Ajouter"; dire("Touchez « 📍 Trouver » pour placer le quartier (ou videz l'adresse).", "ko"); return; } }
       if (!ref) { corps.agenda = f.agenda ? f.agenda.value : "non"; corps.salles = f.salles ? f.salles.value : "non"; corps.outils = {}; cols.forEach(c => { corps.outils[c.id] = !!(f["o-" + c.id] && f["o-" + c.id].checked); }); }
       try { DATA = await appelEquipe("equipe_ajouter", corps); fiche(DATA.nouveau.id, ["✓ " + DATA.message + " Envoyez-lui maintenant son accès.", "ok"]); }
       catch (er) { bt.disabled = false; bt.textContent = "Ajouter"; dire(er.message, "ko"); }
