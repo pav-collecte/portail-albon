@@ -70,9 +70,9 @@ function compte(P) {
       + `<span><button type="button" class="eq-btn" data-voir>${voir ? "Masquer" : "Afficher"}</button> <button type="button" class="eq-btn" data-copier>Copier</button></span></div>`
       + (codeAdmin(S) ? "" : `<div class="compte-qr"><svg data-qr role="img" aria-label="QR code personnel"></svg></div><p class="petit">À scanner avec un autre téléphone ou une tablette : l'appli s'y ouvre déjà connectée. Ce QR vaut accès : ne le montrez qu'à vous-même.</p>`)
       + `<p class="petit">Sur iPhone, avant d'ajouter l'appli à l'écran d'accueil : <button type="button" class="eq-btn" data-copier>📋 Copier le code</button>, puis « Coller » à la première ouverture de l'appli installée. Code perdu ou vu par quelqu'un d'autre : demandez un nouveau code à la mairie.</p></div>`
-      + `<details class="eq-carte eq-modif"><summary>🔁 Utiliser un autre code</summary><form class="eq-form" data-autre><label for="mc-autre">Code remis par la mairie</label>`
+      + `<details class="eq-carte eq-modif"><summary>🔁 Se connecter avec un autre code</summary><form class="eq-form" data-autre><p class="petit">Votre code actuel n'est <b>ni changé ni effacé</b> : ceci sert seulement si la mairie vous a remis un deuxième code (autre rôle). Pour un nouveau code, demandez-le à la mairie.</p><label for="mc-autre">Autre code remis par la mairie</label>`
       + `<input id="mc-autre" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex. ALB-XXXXXX"><button type="submit" class="eq-btn eq-plein eq-large">Utiliser ce code</button>`
-      + `<p class="petit">Votre accès actuel reste gardé sur ce téléphone : « Basculer » sous Mes outils permet d'y revenir.</p></form></details>`
+      + `<p class="petit">Vos deux codes restent gardés sur ce téléphone : « Basculer » sous Mes outils passe de l'un à l'autre.</p></form></details>`
       + `<button type="button" class="eq-btn eq-large compte-sortir" data-sortir>Se déconnecter de ce téléphone</button>`;
     const svg = ZONE.querySelector("[data-qr]");
     if (svg) import("./qr.js").then(m => { if (!m.dessiner(svg, lien)) throw 0; }).catch(() => { svg.replaceWith(Object.assign(document.createElement("p"), { className: "petit", textContent: "QR indisponible : utilisez « Copier »." })); });

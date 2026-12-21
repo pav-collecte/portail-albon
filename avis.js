@@ -175,7 +175,7 @@
       "📍 Gérer l'équipe : dans la fiche d'un agent ou d'un référent, « Points suivis » choisit les points de collecte dont il reçoit les alertes ; « Modifier le nom ou l'e-mail » corrige sa fiche.",
       "⭐ Gérer l'équipe : l'adresse du quartier d'un référent (et son cercle) se règle à l'ajout ou dans sa fiche, bouton « Trouver » ; il apparaît alors sur la carte des quartiers.",
       "🔑 Gérer l'équipe : dans la fiche d'une personne, « Afficher et copier » montre son code 20 secondes et le copie (réservé à l'administrateur de la commune).",
-      "📱 Sur iPhone, l'appli ajoutée à l'écran d'accueil ne reprend pas le code d'accès de Safari : copiez d'abord votre code (sous « Mes outils », bouton « Copier »), puis touchez « Coller » à la première ouverture de l'appli.",
+      "📱 Sur iPhone, l'appli ajoutée à l'écran d'accueil ne reprend pas le code d'accès de Safari : copiez d'abord votre code (bouton ci-dessous, ou 👤 Mon compte), puis touchez « Coller » à la première ouverture de l'appli.",
       "📷 Les photos des signalements et de la messagerie s'affichent au fur et à mesure : la liste s'ouvre tout de suite, les vignettes arrivent juste après.",
       "Les pastilles sur les tuiles comptent ce qui vous attend : demandes de salle à valider, rendez-vous du jour, signalements.",
       "Rangez aussi les tuiles de Mes outils : appui long sur une tuile, puis glissez-la.",
@@ -202,6 +202,14 @@
   var LISTE_ASTUCES = ASTUCES[PAGE] || null;
   if (PAGE === "portail") setTimeout(function () { if (equipeConnectee()) LISTE_ASTUCES = ASTUCES.portailEquipe.concat(ASTUCES.portail); }, 1500);
   var CLE_AST = "pav-astuce-" + PAGE, CLE_AST_OFF = "pav-astuces-off-" + PAGE, CLE_AST_VU = "pav-astuce-vu-" + PAGE;
+  /* Bouton « 📋 Copier mon code » sous les astuces qui demandent de copier le code (21/12, sixtine). Jamais un code ADMIN…. */
+  function codeGarde() { try { for (var k = 0; k < localStorage.length; k++) { var c = localStorage.key(k);
+    if (c.indexOf("pav-portail-code-") === 0 && c.indexOf("-autre-") < 0) { var v = localStorage.getItem(c); if (v && !/^ADMIN/i.test(v)) return v; } } } catch (e) {} return ""; }
+  function boutonCopie(t, el) { if (!/copi\S* (d'abord )?votre code/i.test(t)) return; var code = codeGarde(); if (!code) return;
+    var bt = document.createElement("button"); bt.type = "button"; bt.textContent = "📋 Copier mon code";
+    bt.style.cssText = "display:block;margin-top:7px;border:1px solid #1F3A2E;background:#fff;border-radius:9px;padding:6px 10px;font:600 13px system-ui,sans-serif;cursor:pointer;color:#1F3A2E";
+    bt.addEventListener("click", function (e) { e.stopPropagation(); try { navigator.clipboard.writeText(code).then(function () { bt.textContent = "Copié ✓"; }, function () { bt.textContent = "Notez-le"; }); } catch (er) { bt.textContent = "Notez-le"; } });
+    el.appendChild(bt); }
   var astuceMontree = false;
   function montrerAstuce(i) {
     var anc = document.querySelector(".pav-astuce"); if (anc) anc.remove();
@@ -209,7 +217,7 @@
     var b = document.createElement("div"); b.className = "pav-astuce"; b.setAttribute("role", "status");
     b.innerHTML = "<b>💡 ASTUCE " + (i + 1) + "/" + n + "</b><span></span>"
       + '<div class="ac"><button type="button" class="ok">OK</button><button type="button" class="suiv">Suivante ›</button><button type="button" class="stop">Ne plus afficher</button></div>';
-    b.querySelector("span").textContent = LISTE_ASTUCES[i];
+    b.querySelector("span").textContent = LISTE_ASTUCES[i]; boutonCopie(LISTE_ASTUCES[i], b.querySelector("span"));
     if (tab.style.top) b.style.top = tab.style.top; if (tab.classList.contains("mini")) b.style.right = "44px";
     document.body.appendChild(b);
     var fermer = function () { b.style.opacity = "0"; setTimeout(function () { b.remove(); }, 400); };
@@ -223,7 +231,7 @@
     fond.innerHTML = '<div class="pav-avis" role="dialog" aria-modal="true"><h3>💡 Les astuces</h3><ul class="pav-astuces-l"></ul>'
       + '<div class="act"><button type="button" class="non bascule"></button><button type="button" class="ok">Fermer</button></div></div>';
     var ul = fond.querySelector("ul");
-    LISTE_ASTUCES.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    LISTE_ASTUCES.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; boutonCopie(t, li); ul.appendChild(li); });
     var bs = fond.querySelector(".bascule");
     var maj = function () { bs.textContent = lire(CLE_AST_OFF) === "1" ? "Réafficher à l'ouverture" : "Ne plus afficher à l'ouverture"; };
     maj();
