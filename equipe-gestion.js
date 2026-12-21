@@ -148,8 +148,8 @@ function fiche(id, info) {
     + `<div class="eq-carte"><div>${p.role === "admin" ? "<b>Administrateur terrain</b> · " : ""}${p.email ? esc(p.email) : '<span class="petit">Pas d’e-mail enregistré</span>'}</div><div class="petit">${droits.map(esc).join(" · ")}</div>${off ? '<div class="eq-off">⏸ Accès suspendu</div>' : ""}</div>`
     // Code masqué (21/12, sixtine) : réservé à l'administrateur de la commune (droit « Gérer l'équipe ») ; affiché 20 s et copié sur demande.
     + (p.moi ? "" : `<div class="eq-carte eq-code"><span>🔑 Code : <b data-code-txt>••••••••</b></span><button type="button" class="eq-btn" data-code-voir>Afficher et copier</button></div>`)
-    // Points suivis (21/12, sixtine) : les points de collecte dont l'agent reçoit les alertes et qu'il voit en premier dans la Collecte.
-    + (!ref && (DATA.sites || []).length ? `<h3 class="eq-h">Points suivis <span class="petit" data-pts-n></span></h3><form class="eq-carte eq-form" data-points>`
+    // Points suivis (21/12, sixtine) : les points de collecte dont la personne reçoit les alertes (agents et référents de quartier).
+    + ((DATA.sites || []).length && !(ref && p.moi) ? `<h3 class="eq-h">Points suivis <span class="petit" data-pts-n></span></h3><form class="eq-carte eq-form" data-points>`
       + `<input type="search" data-pts-filtre placeholder="Filtrer (nom ou code)" autocomplete="off">`
       + `<div class="eq-pts">${(DATA.sites || []).map(s => `<label class="eq-pt${s.actif ? "" : " off"}" data-cle="${esc(sansAccent(s.code + " " + s.nom))}"><input type="checkbox" value="${esc(s.code)}"${(p.points || []).includes(s.code) ? " checked" : ""}> <b>${esc(s.code)}</b> ${esc(s.nom)}${s.actif ? "" : " <small>(inactif)</small>"}</label>`).join("")}</div>`
       + `<button type="submit" class="eq-btn eq-plein eq-large">Enregistrer les points suivis</button></form>` : "")

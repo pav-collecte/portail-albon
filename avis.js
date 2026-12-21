@@ -171,7 +171,7 @@
       "Vos outils sont dans « Mes outils » : chaque tuile ouvre l'appli déjà connectée avec votre code, sans le retaper.",
       "« Mes prochaines dates » : l'interrupteur Moi / Tous passe de vos rendez-vous à tout l'agenda de la mairie.",
       "« Gérer l'équipe » : un changement sur vos propres droits ou tuiles s'affiche tout de suite ; les autres le voient à leur prochaine ouverture de l'appli.",
-      "📍 Gérer l'équipe : dans la fiche d'un agent, « Points suivis » choisit les points de collecte dont il reçoit les alertes ; « Modifier le nom ou l'e-mail » corrige sa fiche.",
+      "📍 Gérer l'équipe : dans la fiche d'un agent ou d'un référent, « Points suivis » choisit les points de collecte dont il reçoit les alertes ; « Modifier le nom ou l'e-mail » corrige sa fiche.",
       "⭐ Gérer l'équipe : l'adresse du quartier d'un référent (et son cercle) se règle à l'ajout ou dans sa fiche, bouton « Trouver » ; il apparaît alors sur la carte des quartiers.",
       "🔑 Gérer l'équipe : dans la fiche d'une personne, « Afficher et copier » montre son code 20 secondes et le copie (réservé à l'administrateur de la commune).",
       "📱 Sur iPhone, l'appli ajoutée à l'écran d'accueil ne reprend pas le code d'accès de Safari : copiez d'abord votre code (sous « Mes outils », bouton « Copier »), puis touchez « Coller » à la première ouverture de l'appli.",
