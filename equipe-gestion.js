@@ -148,6 +148,14 @@ function fiche(id, info) {
     + `<div class="eq-carte"><div>${p.role === "admin" ? "<b>Administrateur terrain</b> · " : ""}${p.email ? esc(p.email) : '<span class="petit">Pas d’e-mail enregistré</span>'}</div><div class="petit">${droits.map(esc).join(" · ")}</div>${off ? '<div class="eq-off">⏸ Accès suspendu</div>' : ""}</div>`
     // Code masqué (21/12, sixtine) : réservé à l'administrateur de la commune (droit « Gérer l'équipe ») ; affiché 20 s et copié sur demande.
     + (p.moi ? "" : `<div class="eq-carte eq-code"><span>🔑 Code : <b data-code-txt>••••••••</b></span><button type="button" class="eq-btn" data-code-voir>Afficher et copier</button></div>`)
+    // Points suivis (21/12, sixtine) : les points de collecte dont l'agent reçoit les alertes et qu'il voit en premier dans la Collecte.
+    + (!ref && (DATA.sites || []).length ? `<h3 class="eq-h">Points suivis <span class="petit" data-pts-n></span></h3><form class="eq-carte eq-form" data-points>`
+      + `<input type="search" data-pts-filtre placeholder="Filtrer (nom ou code)" autocomplete="off">`
+      + `<div class="eq-pts">${(DATA.sites || []).map(s => `<label class="eq-pt${s.actif ? "" : " off"}" data-cle="${esc(sansAccent(s.code + " " + s.nom))}"><input type="checkbox" value="${esc(s.code)}"${(p.points || []).includes(s.code) ? " checked" : ""}> <b>${esc(s.code)}</b> ${esc(s.nom)}${s.actif ? "" : " <small>(inactif)</small>"}</label>`).join("")}</div>`
+      + `<button type="submit" class="eq-btn eq-plein eq-large">Enregistrer les points suivis</button></form>` : "")
+    // Nom et e-mail (21/12, « modification du profil »).
+    + (!p.moi ? `<details class="eq-carte eq-modif"><summary>✏️ Modifier le nom ou l'e-mail</summary><form class="eq-form" data-modif><label for="eq-mnom">Prénom et nom</label><input id="eq-mnom" name="nom" maxlength="60" required value="${esc(p.nom)}">`
+      + `<label for="eq-mmail">E-mail</label><input id="eq-mmail" name="email" type="email" maxlength="120" value="${esc(p.email || "")}"><button type="submit" class="eq-btn eq-plein eq-large">Enregistrer</button></form></details>` : "")
     + (ref && !p.moi ? `<h3 class="eq-h">Son quartier</h3><form class="eq-carte eq-form" data-quartier>${editeurQuartier(p.adresse, p.rayon)}<button type="submit" class="eq-btn eq-plein eq-large">Enregistrer le quartier</button></form>` : "")
     + `<h3 class="eq-h">Envoyer son accès</h3>`
     + `<div class="eq-envoi"><button type="button" class="eq-gros" data-env="mail">✉️<span>E-mail</span></button><button type="button" class="eq-gros" data-env="sms">💬<span>SMS</span></button><button type="button" class="eq-gros jaune" data-env="qr">▦<span>QR à montrer</span></button></div>`
@@ -161,6 +169,20 @@ function fiche(id, info) {
       + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`);
   if (info) dire(info[0], info[1]);
   ZONE.querySelector("[data-retour]").onclick = () => grille();
+  const fp = ZONE.querySelector("[data-points]");
+  if (fp) {
+    const compter = () => { const n = fp.querySelectorAll("input[type=checkbox]:checked").length; ZONE.querySelector("[data-pts-n]").textContent = n ? "(" + n + ")" : ""; };
+    compter(); fp.onchange = compter;
+    fp.querySelector("[data-pts-filtre]").oninput = e => { const q = sansAccent(e.target.value.trim()); fp.querySelectorAll(".eq-pt").forEach(l => { l.hidden = !!q && !l.dataset.cle.includes(q); }); };
+    fp.onsubmit = async e => { e.preventDefault(); const bt = fp.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Enregistrement…";
+      const points = [...fp.querySelectorAll("input[type=checkbox]:checked")].map(x => x.value);
+      try { DATA = await appelEquipe("equipe_points", { code: CODE, id: p.id, nom: p.nom, points }); fiche(p.id, ["✓ " + DATA.message, "ok"]); }
+      catch (er) { bt.disabled = false; bt.textContent = "Enregistrer les points suivis"; dire(er.message, "ko"); } };
+  }
+  const fm = ZONE.querySelector("[data-modif]");
+  if (fm) fm.onsubmit = async e => { e.preventDefault(); const bt = fm.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Enregistrement…";
+    try { DATA = await appelEquipe("equipe_modifier", { code: CODE, id: p.id, nom: p.nom, nouveau_nom: fm.nom.value.trim(), email: fm.email.value.trim() }); const q = (DATA.personnes || []).find(x => x.id === p.id); fiche(q ? q.id : p.id, ["✓ " + DATA.message, "ok"]); }
+    catch (er) { bt.disabled = false; bt.textContent = "Enregistrer"; dire(er.message, "ko"); } };
   const fq = ZONE.querySelector("[data-quartier]");
   if (fq) { const lireQ = brancherQuartier(fq); const rayAvant = String(+p.rayon || 0);
     fq.onsubmit = async e => { e.preventDefault(); let q = lireQ();
