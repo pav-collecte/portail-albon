@@ -1,7 +1,14 @@
 {
-  "maj": "2026-12-17T17:17:54.905Z",
+  "maj": "2026-12-22T12:17:56.413Z",
   "source": "wordpress",
   "articles": [
+    {
+      "titre": "Ambiance de Noël",
+      "lien": "https://www.mairie-albon.fr/ambiance-de-noel/",
+      "date": "2026-12-22T12:33:31.000Z",
+      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/12/facebook-1095190007876491182958397435409-169x300.jpg",
+      "resume": "Rien de lisible sur l image : aucune proposition d article. Publié initialement sur la page Facebook de la commune."
+    },
     {
       "titre": "Le Pneumobile à Laveyron du 26 au 28 janvier 2027",
       "lien": "https://www.mairie-albon.fr/le-pneumobile-a-laveyron-du-26-au-28-janvier-2027/",
@@ -64,13 +71,6 @@
       "date": "2026-11-17T09:36:03.000Z",
       "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491145999511131298-212x300.jpg",
       "resume": "Le Village de marques Lafuma | Anneyron organise une braderie de Noël solidaire du 3 au 6 décembre 2026, rue Victor Lafuma, de 9h à 19h. Cet événement proposera de […]"
-    },
-    {
-      "titre": "Nouveau site internet de la mairie d’Albon",
-      "lien": "https://www.mairie-albon.fr/nouveau-site-internet-de-la-mairie-dalbon/",
-      "date": "2026-11-16T13:07:21.000Z",
-      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491145101587887757-300x169.jpg",
-      "resume": "La commune d’Albon est heureuse de vous présenter son nouveau site internet mairie-albon.fr. Cette nouvelle présence en ligne vous permet désormais d’accéder facilement aux services officiels de la mairie. Le […]"
     }
   ]
 }
