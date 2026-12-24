@@ -378,12 +378,15 @@ function formulaire(b) {
     motif = deja ? null : { id: x.dataset.motif, nom: x.dataset.texteMotif };
     if (motif) x.setAttribute("aria-pressed", "true"); dire("");
   });
-  texte.oninput = () => { BR.commentaire = texte.value; garderBrouillon(); dire(""); };
+  // 24/12 : on écrit sans avoir touché de catégorie → rangé dans « Autre » (la tuile se colore).
+  const idAutre = () => tuileAutre ? tuileAutre.id : ((cats.find(c => c.id === "autre" || /^autre/i.test(c.nom)) || {}).id || "");
+  texte.oninput = () => { BR.commentaire = texte.value; garderBrouillon(); dire(""); if (!choisie && texte.value.trim().length >= 3 && idAutre()) choisir(idAutre()); };
   champLieu.oninput = () => { BR.lieu = champLieu.value.trim(); garderBrouillon(); dire(""); };
   marquer();
   const pret = () => { btn.disabled = false; btn.textContent = "📤 Envoyer à la mairie"; };
   envoyerAvec = async () => {
     debloquerSon();
+    if (!choisie && texte.value.trim().length >= 3 && idAutre()) choisir(idAutre());
     if (!choisie) { dire("Touchez d'abord le type de problème (étape 1)."); q(".sg-cats").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
     const t = texte.value.trim();
     if (estAutre(choisie) && !motif && t.length < 3) { dire("Touchez une idée ou décrivez le problème en quelques mots."); texte.focus(); return; }
