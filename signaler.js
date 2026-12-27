@@ -6,6 +6,7 @@
 import { ICONES } from "./tuiles.js";
 import { appelSignal, vignettesAuFil } from "./serveur.js";
 import { dessin } from "./sg-dessins.js";
+import { jaugeCarte } from "./jauge.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const CATEGORIES = [
@@ -332,14 +333,17 @@ function formulaire(b) {
   blocAgent(q("[data-agent]"));
   brancherSuppr();
   q("[data-reessayer]").onclick = () => { dire(""); POS = null; adr = null; demande = false; suivrePosition(); maj(); };
-  let carteL = null, repere = null;
+  let carteL = null, repere = null, carteEnCours = false;
   const ouvrirCarte = async () => {
     const z = q("[data-carte-zone]"); z.hidden = false; dire("");
     if (carteL) { carteL.invalidateSize(); return; }
-    try { await chargeCarte("leaflet.css"); await chargeCarte("leaflet.js"); } catch (e) { q("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; champLieu.focus(); return; }
+    if (carteEnCours) return; carteEnCours = true;   // réseau lent : un second appui ne relance pas le chargement
+    const boite = q("[data-carte]"); boite.innerHTML = ""; const jauge = jaugeCarte(boite);
+    try { await chargeCarte("leaflet.css"); await chargeCarte("leaflet.js"); } catch (e) { carteEnCours = false; jauge.retirer(); boite.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; champLieu.focus(); return; }
     const c = POS && POS.lat ? POS : await centreCommune();
-    carteL = window.L.map(q("[data-carte]"), { zoomControl: true }).setView(c ? [c.lat, c.lon] : [46.6, 2.4], c ? (POS && POS.lat ? 17 : 15) : 5);
-    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carteL);
+    carteEnCours = false; if (!boite.isConnected) return jauge.retirer();
+    carteL = window.L.map(boite, { zoomControl: true }).setView(c ? [c.lat, c.lon] : [46.6, 2.4], c ? (POS && POS.lat ? 17 : 15) : 5);
+    jauge.suivre(window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" })).addTo(carteL);
     const poser = ll => {
       if (repere) repere.setLatLng(ll); else repere = window.L.marker(ll, { draggable: true, icon: window.L.divIcon({ className: "", html: '<span class="sg-m sg-m-normal"></span>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(carteL);
       q("[data-valider-lieu]").hidden = false; q("[data-carte-aide]").textContent = "Vous pouvez déplacer le point, puis « Valider ce lieu ».";

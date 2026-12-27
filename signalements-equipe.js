@@ -5,6 +5,7 @@
  * Carte réservée à l'équipe (décision de sixtine du 14/12) : rond rouge qui clignote = urgent, triangle orange = priorité haute,
  * rond bleu = normal ; contour pointillé = pris en charge ; coche verte = réglé (si on affiche les clos). */
 import { appelSignal, vignettesAuFil } from "./serveur.js";
+import { jaugePhoto, jaugeCarte } from "./jauge.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ETATS = { recu: "Nouveau", encours: "Pris en charge", regle: "Réglé", transmis: "Transmis", refuse: "Clos" };
@@ -17,6 +18,14 @@ const MOTS = {
 };
 const TRANSMIS = ["Département", "Intercommunalité", "Syndicat d'énergie (éclairage)", "Syndicat des eaux"];
 let MENAGE = false, CODE = "", FEN = null, ZONE = null, LISTE = [], VUE = "atraiter", CARTE = null, CLOS = false;
+/* Croix (27/12, LAURENT) : dans une fiche ou dans le ménage, elle ferme ce seul écran et ramène à la liste ; sur la liste, elle ferme la fenêtre.
+ * RETOUR = ce qu'il faut faire pour revenir (null sur la liste) ; DEFIL = hauteur où l'on était dans la liste. */
+let RETOUR = null, DEFIL = 0, MINI = null;
+function ecran(retour, nom) {
+  RETOUR = retour; if (MINI) { MINI.remove(); MINI = null; }
+  FEN.querySelector("[data-fermer]").setAttribute("aria-label", nom || "Fermer");
+}
+const versListe = () => { const y = DEFIL; dessiner(); ZONE.scrollTop = y; };
 
 const quand = s => { const d = new Date(s); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000);
   return m < 60 ? "il y a " + Math.max(1, m) + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
@@ -30,19 +39,21 @@ const badge0 = s => s.priorite === "urgente" ? `<span class="sg-prio urgente">Ur
 export function ouvrir(code, id) {
   CODE = code; FEN = document.getElementById("fen-signalements"); ZONE = FEN.querySelector("[data-zone]"); vignettesAuFil(ZONE, k => k.startsWith("apres:") ? appelSignal("vignette", { code: CODE, quoi: "apres", id: k.slice(6) }) : appelSignal("vignette", { code: CODE, id: k.slice(4) }));
   const avant = document.activeElement;
-  const touche = e => { if (e.key === "Escape") fermer(); };
-  const fermer = () => { FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); dispatchEvent(new Event("pav-signalements")); };
-  FEN.querySelector("[data-fermer]").onclick = fermer;
-  FEN.onclick = e => { if (e.target === FEN) fermer(); };
+  const croix = () => RETOUR ? RETOUR() : fermer();
+  const touche = e => { if (e.key === "Escape") croix(); };
+  const fermer = () => { ecran(null); FEN.hidden = true; document.documentElement.classList.remove("modal-ouverte"); document.removeEventListener("keydown", touche); if (avant && avant.focus) avant.focus(); dispatchEvent(new Event("pav-signalements")); };
+  FEN.querySelector("[data-fermer]").onclick = croix;
+  FEN.onclick = e => { if (e.target === FEN) croix(); };
   document.addEventListener("keydown", touche);
   FEN.hidden = false; document.documentElement.classList.add("modal-ouverte");
+  ecran(null); DEFIL = 0;
   charger(id);
 }
 
 async function charger(id, message) {
   if (!LISTE.length) ZONE.innerHTML = `<p class="petit al-aide">Lecture des signalements…</p>`;
   try { const r = await appelSignal("signalements_liste", { code: CODE }); LISTE = r.signalements || []; REFS = r.referents || []; MENAGE = r.menage === true; }
-  catch (e) { ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  catch (e) { ecran(null); ZONE.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
   const s = id && LISTE.find(x => x.id === String(id));
   if (MENAGE_DIRECT) { MENAGE_DIRECT = false; if (MENAGE) return menage(); }
   if (s) fiche(s); else dessiner(message);
@@ -59,14 +70,15 @@ function ligne(s) {
     + (s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : "") + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span></button>`;
 }
 function dessiner(message) {
+  ecran(null);
   ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "") + demandesRef() + onglets() + `<div data-vue-corps></div>`;
   brancherRef();
-  ZONE.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { VUE = b.dataset.vue; dessiner(); });
+  ZONE.querySelectorAll("[data-vue]").forEach(b => b.onclick = () => { VUE = b.dataset.vue; DEFIL = 0; dessiner(); });
   const c = ZONE.querySelector("[data-vue-corps]");
   if (VUE === "carte") return carte(c);
   const l = VUE === "clos" ? clos() : ouverts();
   c.innerHTML = l.length ? l.map(ligne).join("") : `<p class="petit al-aide">${VUE === "clos" ? "Aucun signalement clos." : "Rien à traiter pour le moment."}</p>`;
-  c.querySelectorAll("[data-id]").forEach(b => b.onclick = () => fiche(LISTE.find(x => x.id === b.dataset.id)));
+  c.querySelectorAll("[data-id]").forEach(b => b.onclick = () => { DEFIL = ZONE.scrollTop; fiche(LISTE.find(x => x.id === b.dataset.id)); });
   if (MENAGE) { const m = document.createElement("p"); m.className = "sg-menage-lien"; m.innerHTML = `<button type="button" class="lien-clair" data-menage>🧹 Ménage des essais : supprimer des signalements</button>`;
     ZONE.appendChild(m); m.querySelector("[data-menage]").onclick = () => menage(); }
 }
@@ -77,6 +89,7 @@ function dessiner(message) {
 export function ouvrirMenage(code) { MENAGE_DIRECT = true; ouvrir(code); }
 let MENAGE_DIRECT = false;
 function menage() {
+  ecran(() => charger(), "Fermer le ménage et revenir aux signalements");
   const iso = d => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   const court = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
   const ET = Object.assign({ annule: "Annulé par l'habitant" }, ETATS);
@@ -160,20 +173,48 @@ const symbole = s => {
   const forme = ferme ? "sg-m-regle" : s.priorite === "urgente" ? "sg-m-urgent" : s.priorite === "haute" ? "sg-m-haute" : "sg-m-normal";
   return window.L.divIcon({ className: "", html: `<span class="sg-m ${forme}${s.etat === "encours" ? " sg-m-encours" : ""}"></span>`, iconSize: [26, 26], iconAnchor: [13, 13] });
 };
+/* Clavier de Leaflet seulement avec une souris : au doigt, le premier appui donnait le focus à la carte, l'écran sautait
+ * et l'appui sur un signalement tombait à côté (vu le 27/12). */
+const souris = () => matchMedia("(pointer: fine)").matches;
 async function carte(c) {
   c.innerHTML = `<div class="sg-carte" data-carte></div>
     <div class="sg-legende petit"><span><i class="sg-m sg-m-urgent"></i>Urgent</span><span><i class="sg-m sg-m-haute"></i>Priorité haute</span><span><i class="sg-m sg-m-normal"></i>Normal</span><span><i class="sg-m sg-m-normal sg-m-encours"></i>Pris en charge</span><span><i class="sg-m sg-m-regle"></i>Réglé</span></div>
     <label class="sg-coche petit"><input type="checkbox" data-clos ${CLOS ? "checked" : ""}> Afficher aussi les signalements clos (pour voir où reviennent les problèmes)</label>`;
   c.querySelector("[data-clos]").onchange = e => { CLOS = e.target.checked; dessiner(); };
-  try { await charge("leaflet.css", true); await charge("leaflet.js"); } catch (e) { c.querySelector("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  const boite = c.querySelector("[data-carte]"), jauge = jaugeCarte(boite);
+  try { await charge("leaflet.css", true); await charge("leaflet.js"); } catch (e) { jauge.retirer(); boite.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  if (!boite.isConnected) return jauge.retirer();   // écran quitté pendant le chargement
   const L = window.L, pts = (CLOS ? LISTE : ouverts()).filter(s => isFinite(s.lat) && isFinite(s.lon) && s.lat);
   if (CARTE) { CARTE.remove(); CARTE = null; }
-  CARTE = L.map(c.querySelector("[data-carte]"), { zoomControl: true, attributionControl: true });
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(CARTE);
-  pts.forEach(s => L.marker([s.lat, s.lon], { icon: symbole(s), title: s.nom, zIndexOffset: (PRIO[s.priorite] || 1) * 100 }).addTo(CARTE).on("click", () => fiche(s)));
+  CARTE = L.map(boite, { zoomControl: true, attributionControl: true, keyboard: souris() });
+  const fond = jauge.suivre(L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }));
+  pts.forEach(s => L.marker([s.lat, s.lon], { icon: symbole(s), title: s.nom, zIndexOffset: (PRIO[s.priorite] || 1) * 100 }).addTo(CARTE).on("click", () => { DEFIL = ZONE.scrollTop; fiche(s); }));
   if (pts.length) CARTE.fitBounds(L.latLngBounds(pts.map(s => [s.lat, s.lon])).pad(.2), { maxZoom: 17 });
   else CARTE.setView([45.0, 4.85], 13);
+  fond.addTo(CARTE);   // après le cadrage : seuls les morceaux utiles sont demandés
   setTimeout(() => CARTE && CARTE.invalidateSize(), 50);
+}
+
+/* Photo en grand : la vignette tout de suite si on l'a, une jauge par-dessus, puis la photo (27/12). */
+function grandePhoto(s, sel, apres) {
+  const im = ZONE.querySelector(sel); if (!im) return;
+  jaugePhoto(im.parentElement, () => appelSignal("signalement_photo", Object.assign({ code: CODE, id: s.id }, apres ? { apres: true } : {})),
+    photo => { im.dataset.grande = "1"; im.src = photo; });
+}
+
+/* Carte du lieu dans la fiche (27/12, LAURENT : « attention à ne pas gêner le scroll ») : au doigt, elle ne se déplace pas,
+ * la fiche défile normalement par-dessus ; zoom à deux doigts ou avec + et −, centré sur le signalement. À la souris, elle se déplace. */
+const situe = s => isFinite(s.lat) && isFinite(s.lon) && !!s.lat;
+const carteFiche = s => situe(s) ? `<div class="sg-carte mini" data-mini role="group" aria-label="Carte du lieu"></div>` : "";
+async function miniCarte(s) {
+  const boite = ZONE.querySelector("[data-mini]"); if (!boite) return;
+  const jauge = jaugeCarte(boite);
+  try { await charge("leaflet.css", true); await charge("leaflet.js"); } catch (e) { jauge.retirer(); boite.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  if (!boite.isConnected) return jauge.retirer();   // fiche fermée pendant le chargement
+  const L = window.L;
+  MINI = L.map(boite, { dragging: souris(), keyboard: souris(), touchZoom: "center", scrollWheelZoom: false, doubleClickZoom: "center" }).setView([s.lat, s.lon], 17);
+  jauge.suivre(L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" })).addTo(MINI);
+  L.marker([s.lat, s.lon], { icon: symbole(s), interactive: false }).addTo(MINI);
 }
 
 /* ── Fiche : un appui change l'état et prévient l'habitant ── */
@@ -186,6 +227,7 @@ const date = s => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDate
 /* Fiche d'un signalement traité (16/12, sixtine) : lecture seule. Photo avant / photo de résolution, délai de traitement,
  * qui et le mot laissé à l'habitant. Plus de boutons d'action (ni d'appareil photo) ; « Rouvrir » discret si clos par erreur. */
 function ficheClose(s) {
+  ecran(versListe, "Fermer la fiche et revenir à la liste");
   const d = delai(s.date, s.maj), regle = s.etat === "regle";
   ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour</button>
     <div class="sg-avant-apres${regle && (s.vignette_apres || s.vig_apres) ? "" : " seule"}">
@@ -195,6 +237,7 @@ function ficheClose(s) {
     <div class="sg-fiche-info"><b>${esc(s.nom || s.categorie)} · n° ${esc(s.id)}</b>
       <span class="petit">${esc(s.adresse || "Lieu non précisé")}</span>
       ${s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : ""}</div>
+    ${carteFiche(s)}
     <div class="sg-bilan et-${esc(s.etat)}">
       <div><span class="petit">État</span><b>${esc(ETATS[s.etat] || "")}${s.transmis ? " à " + esc(s.transmis) : ""}</b></div>
       ${d ? `<div><span class="petit">Délai de traitement</span><b>${esc(d)}</b></div>` : ""}
@@ -204,9 +247,10 @@ function ficheClose(s) {
     ${s.message ? `<p class="sg-mot">Mot laissé à l'habitant : « ${esc(s.message)} »</p>` : ""}
     <p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-rouvrir>Rouvrir ce signalement</button></p>
     <p class="al-msg ko" data-erreur hidden></p>`;
-  ZONE.querySelector("[data-retour]").onclick = () => dessiner();
-  appelSignal("signalement_photo", { code: CODE, id: s.id }).then(r => { const im = ZONE.querySelector("[data-photo]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
-  if (regle && (s.vignette_apres || s.vig_apres)) appelSignal("signalement_photo", { code: CODE, id: s.id, apres: true }).then(r => { const im = ZONE.querySelector("[data-photo-apres]"); if (r.photo && im) im.src = r.photo; }).catch(() => {});
+  ZONE.querySelector("[data-retour]").onclick = versListe;
+  grandePhoto(s, "[data-photo]");
+  miniCarte(s);
+  if (regle && (s.vignette_apres || s.vig_apres)) grandePhoto(s, "[data-photo-apres]", true);
   const ro = ZONE.querySelector("[data-rouvrir]"), err = ZONE.querySelector("[data-erreur]");
   ro.onclick = async () => {
     if (ro.dataset.sur !== "1") { ro.dataset.sur = "1"; ro.textContent = "Confirmer : remettre « Pris en charge »"; return; }
@@ -220,13 +264,15 @@ function ficheClose(s) {
 function fiche(s) {
   if (!s) return dessiner();
   if (CLOS_ETATS.includes(s.etat)) return ficheClose(s);
+  ecran(versListe, "Fermer la fiche et revenir à la liste");
   const iti = isFinite(s.lat) && s.lat ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}` : "";
   ZONE.innerHTML = `<button type="button" class="lien-clair sg-lien" data-retour>‹ Retour</button>
-    <div class="sg-fiche-photo"><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"></div>
+    <div class="sg-fiche-photo"><img data-photo alt="Photo du signalement" src="${esc(s.vignette || "")}"${s.vig ? ` data-vig="sig:${esc(s.id)}"` : ""}></div>
     <div class="sg-fiche-info"><b>${esc(s.nom || s.categorie)} · n° ${esc(s.id)}</b> ${badge(s)}
-      <span class="petit">${esc(s.adresse || "Lieu non précisé")}${s.precision ? " · précision " + esc(s.precision) + " m" : ""} · ${esc(quand(s.date))}${iti ? ` · <a href="${esc(iti)}" target="_blank" rel="noopener">Itinéraire</a>` : ""}</span>
+      <span class="petit">${esc(s.adresse || "Lieu non précisé")}${s.precision ? " · précision " + esc(s.precision) + " m" : ""} · ${esc(quand(s.date))}${iti ? ` · <a data-iti href="${esc(iti)}" target="_blank" rel="noopener">Itinéraire</a>` : ""}</span>
       ${s.commentaire ? `<span class="sg-mot">« ${esc(s.commentaire)} »</span>` : ""}
       <span class="petit">État : <b>${esc(ETATS[s.etat] || "")}</b>${s.par ? " · " + esc(s.par) : ""}${s.transmis ? " · à " + esc(s.transmis) : ""}${s.email ? " · l'habitant sera prévenu par e-mail" : ""}</span></div>
+    ${carteFiche(s)}
     <label class="petit">Mot pour l'habitant (modifiable)<textarea data-mot rows="2" maxlength="400"></textarea></label>
     <div class="sg-actions">
       <button type="button" class="sg-a encours" data-etat="encours">Pris en charge</button>
@@ -239,8 +285,12 @@ function fiche(s) {
     <p class="al-msg ko" data-erreur hidden></p>`;
   const mot = ZONE.querySelector("[data-mot]"), err = ZONE.querySelector("[data-erreur]");
   mot.value = s.message || MOTS.encours;
-  ZONE.querySelector("[data-retour]").onclick = () => dessiner();
-  appelSignal("signalement_photo", { code: CODE, id: s.id }).then(r => { if (r.photo) { const im = ZONE.querySelector("[data-photo]"); if (im) im.src = r.photo; } }).catch(() => {});
+  ZONE.querySelector("[data-retour]").onclick = versListe;
+  grandePhoto(s, "[data-photo]");
+  miniCarte(s);
+  // Itinéraire : Google Maps peut mettre du temps à s'ouvrir, on montre que l'appui est pris en compte.
+  const lienIti = ZONE.querySelector("[data-iti]");
+  if (lienIti) lienIti.addEventListener("click", () => { lienIti.textContent = "⏳ Ouverture de l'itinéraire…"; setTimeout(() => { lienIti.textContent = "Itinéraire"; }, 5000); });
   const changer = async (etat, extra, bouton) => {
     err.hidden = true; const t = bouton && bouton.textContent; if (bouton) { bouton.disabled = true; bouton.textContent = "Envoi…"; }
     try { const r = await appelSignal("signalement_maj", Object.assign({ code: CODE, id: s.id, etat, message: mot.value.trim() }, extra || {})); dispatchEvent(new Event("pav-signalements")); charger(null, r.message || "Enregistré : l'habitant est prévenu."); }

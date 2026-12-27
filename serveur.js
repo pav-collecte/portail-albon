@@ -95,7 +95,7 @@ const VIG = new Map();
 export function vignettesAuFil(racine, charger) {
   if (!racine || racine.dataset.vigFil) return; racine.dataset.vigFil = "1";
   let enCours = 0; const file = [];
-  const poser = (im, src) => { if (src && im.isConnected) im.src = src; };
+  const poser = (im, src) => { if (src && im.isConnected && !im.dataset.grande) im.src = src; };   // jamais par-dessus la photo en grand
   const suite = () => {
     while (enCours < 3 && file.length) {
       const im = file.shift(), k = im.dataset.vig; enCours++;

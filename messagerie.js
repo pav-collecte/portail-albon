@@ -3,6 +3,7 @@
  *   Référent : tuile « Dialogue avec la mairie » de son Espace référent → son fil avec la mairie.
  *   Équipe (droit Signalements) : tuile « Dialogue avec les référents » → une conversation par référent, on répond dans le fil.
  * Pas d'e-mail : tout passe par l'appli (le fil est relu toutes les 20 s tant qu'il est ouvert, et à chaque ouverture). */
+import { jaugeCarte } from "./jauge.js";
 import { appelSignal, vignettesAuFil } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -106,11 +107,13 @@ async function carteQuartiers(liste, seul) {
   else RETOUR.onclick = () => { RETOUR.onclick = () => { dispatchEvent(new Event("pav-messages")); conversations(); }; ouvrirConv(seul); };
   FIL.classList.add("avec-carte");
   FIL.innerHTML = `<div class="msg-carte" data-carte></div><div class="msg-legende">${refs.map(c => `<button type="button" data-ref="${esc(c.ref)}"><span style="background:${teinte(c.nom)}"></span>${esc(c.nom)} <small>${esc(rayonTxt(c))}</small></button>`).join("")}</div>`;
-  try { await chargeCarte("leaflet.css", true); await chargeCarte("leaflet.js"); } catch (e) { FIL.querySelector("[data-carte]").innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
-  const L = window.L, z = FIL.querySelector("[data-carte]");
+  const z = FIL.querySelector("[data-carte]"), jauge = jaugeCarte(z);
+  try { await chargeCarte("leaflet.css", true); await chargeCarte("leaflet.js"); } catch (e) { jauge.retirer(); z.innerHTML = `<p class="al-msg ko">${esc(e.message)}</p>`; return; }
+  if (!z.isConnected) return jauge.retirer();   // écran quitté pendant le chargement
+  const L = window.L;
   const m = L.map(z, { zoomControl: true, attributionControl: true });
   if (refs.length) m.setView([+refs[0].lat, +refs[0].lon], 15);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  jauge.suivre(L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" })).addTo(m);
   const groupe = L.featureGroup().addTo(m);
   refs.forEach(c => {
     const coul = teinte(c.nom), r = +c.rayon > 0 ? +c.rayon : RAYON_DEFAUT;
