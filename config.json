@@ -10,7 +10,7 @@
     "couleur": "#1F3A2E",
     "couleur_cadre": "#E8B000",
     "adresse": "https://appli.mairie-albon.fr/",
-    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-portail"
+    "endpoint": "https://serveur.mairie-albon.fr/webhook/pav-portail"
   },
   "habitants": {
     "salles": "https://salles.mairie-albon.fr/demande.html",
@@ -24,7 +24,7 @@
     "salles": "https://salles.mairie-albon.fr/"
   },
   "chatbot": {
-    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-chatbot",
+    "endpoint": "https://serveur.mairie-albon.fr/webhook/pav-chatbot",
     "cle": true,
     "commune": "albon",
     "mentions": "https://mairie-albon.fr/?page_id=57",
@@ -52,7 +52,7 @@
     "panneaupocket": "https://app.panneaupocket.com/ville/446427030-albon-26140"
   },
   "signalements": {
-    "endpoint": "https://n8n.srv1040760.hstgr.cloud/webhook/pav-signalement",
+    "endpoint": "https://serveur.mairie-albon.fr/webhook/pav-signalement",
     "categories": [
       {
         "id": "route-trottoir",
