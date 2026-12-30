@@ -502,10 +502,10 @@ html{scroll-behavior:smooth}
 .sec-jours div{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 14px 30px -20px rgba(51,18,15,.45)}
 .sec-jours b{display:block;color:var(--ink);margin-bottom:6px}
 .sec-jours ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5;color:var(--mut)}
-.ah-ac-x{display:block;overflow:visible}
+.ah-cols{grid-template-columns:1fr}
 @media (max-width:640px){.ah-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.ah-q{padding:12px 10px;gap:8px}.ah-q-ic{width:34px;height:34px;border-radius:10px}.ah-q-ic svg{width:19px;height:19px}.ah-q b{font-size:14px;hyphens:auto;overflow-wrap:break-word}}
 footer .wp-block-column a{color:inherit}
-.ah-ac:hover,.ah-al:hover,.ah-v-c:hover{transform:none}
+.ah-al:hover,.ah-v-c:hover{transform:none}
 .ah-v-c h3 span::after{display:none}
 .ah-v-c h3:first-child{margin-top:0}
 .sec-num .pr-t:first-child{margin-top:0}
