@@ -494,14 +494,9 @@ html{scroll-behavior:smooth}
 .sec-txt{margin:0 0 16px;font-size:15.5px;line-height:1.55;color:var(--mut)}
 .sec-txt a{color:var(--r);font-weight:700}
 #pav-salles-demande{width:100%;min-height:900px;border:0;display:block;background:transparent}
-.ah-cant-wrap{margin-bottom:56px!important}
+.ah-meteo-wrap{margin-top:0}
+@media (min-width:641px){.ah-quick{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 .ah-meteo-wrap{margin-bottom:56px}
-.sec-plus{margin-top:14px}
-.sec-plus summary{cursor:pointer;font-weight:800;color:var(--r);font-size:15px;padding:8px 0}
-.sec-jours{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:10px}
-.sec-jours div{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 14px 30px -20px rgba(51,18,15,.45)}
-.sec-jours b{display:block;color:var(--ink);margin-bottom:6px}
-.sec-jours ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5;color:var(--mut)}
 .ah-cols{grid-template-columns:1fr}
 @media (max-width:640px){.ah-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.ah-q{padding:12px 10px;gap:8px}.ah-q-ic{width:34px;height:34px;border-radius:10px}.ah-q-ic svg{width:19px;height:19px}.ah-q b{font-size:14px;hyphens:auto;overflow-wrap:break-word}}
 footer .wp-block-column a{color:inherit}
