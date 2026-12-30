@@ -12,6 +12,7 @@ import * as compte from "./compte.js";
 import * as chat from "./chat.js";
 import * as installation from "./install.js";
 import * as signaler from "./signaler.js";
+import * as siteSecours from "./site-secours.js";
 
 /* Clavier virtuel : la partie visible de l'écran (visualViewport) est donnée aux fenêtres, pour qu'on puisse toujours
  * faire défiler jusqu'au bouton « Envoyer » (demande de sixtine du 15/12, Android). */
@@ -66,7 +67,7 @@ async function demarrer() {
   // Raccourci d'appui long (manifest « shortcuts ») : ./?ouvrir=<tuile> → la page de la tuile.
   // « question » avec un chatbot réglé : la fenêtre du chatbot s'ouvre dans le portail (plus bas).
   const ouvrir = new URLSearchParams(location.search).get("ouvrir");
-  if (ouvrir && !(ouvrir === "question" && chat.actif(conf)) && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(conf.habitants[ouvrir]); return; }
+  if (ouvrir && !(ouvrir === "question" && chat.actif(conf)) && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(ouvrir === "site" && !demo ? await siteSecours.adresse(conf.habitants.site) : conf.habitants[ouvrir]); return; }
   // Le raccourci ne sert qu'une fois : retiré de l'adresse, pour qu'un rechargement ou la réouverture
   // de l'onglet ne rouvre pas la même fenêtre (« Devenir référent » à chaque ouverture, 19/12).
   if (ouvrir) { try { const q = location.search.slice(1).split("&").filter(x => x && !/^ouvrir(=|$)/.test(x)).join("&"); history.replaceState(history.state, "", location.pathname + (q ? "?" + q : "") + location.hash); } catch {} }
@@ -105,6 +106,7 @@ async function demarrer() {
     `<a class="tuile${t.accent ? " accent" : ""}${t.id === "signaler" ? " signaler" : ""}" data-id="${t.id}" href="${esc(lienTuile(t))}"${/^https:/.test(lienTuile(t)) ? ' target="_blank" rel="noopener"' : ""}>`
     + `<span class="pastille">${ICONES[t.icone]}</span><span class="tuile-txt">${titreTuile(t)}${t.sous ? `<small>${esc(t.sous)}</small>` : ""}</span></a>`).join("");
   brancherSignaler(conf, ouvrir);
+  if (!demo) siteSecours.suivre(conf);   // site en panne : ses liens ouvrent la page de secours
   meteoMini.afficher(conf, demo);
   import("./salles-habitant.js").then(m => m.brancher(conf, demo)).catch(() => {});
   const ta = document.querySelector('#tuiles a[data-id="actualites"]');
@@ -164,7 +166,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-e9e8db2";
+const VERSION = "pilote-172066c";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
