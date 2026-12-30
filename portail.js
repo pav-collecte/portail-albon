@@ -67,7 +67,7 @@ async function demarrer() {
   // Raccourci d'appui long (manifest « shortcuts ») : ./?ouvrir=<tuile> → la page de la tuile.
   // « question » avec un chatbot réglé : la fenêtre du chatbot s'ouvre dans le portail (plus bas).
   const ouvrir = new URLSearchParams(location.search).get("ouvrir");
-  if (ouvrir && !(ouvrir === "question" && chat.actif(conf)) && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(ouvrir === "site" && !demo ? await siteSecours.adresse(conf.habitants.site) : conf.habitants[ouvrir]); return; }
+  if (ouvrir && !(ouvrir === "question" && chat.actif(conf)) && conf.habitants && lienSur(conf.habitants[ouvrir])) { location.replace(ouvrir === "site" && !demo ? await siteSecours.adresse(conf) : conf.habitants[ouvrir]); return; }
   // Le raccourci ne sert qu'une fois : retiré de l'adresse, pour qu'un rechargement ou la réouverture
   // de l'onglet ne rouvre pas la même fenêtre (« Devenir référent » à chaque ouverture, 19/12).
   if (ouvrir) { try { const q = location.search.slice(1).split("&").filter(x => x && !/^ouvrir(=|$)/.test(x)).join("&"); history.replaceState(history.state, "", location.pathname + (q ? "?" + q : "") + location.hash); } catch {} }
@@ -166,7 +166,7 @@ async function demarrer() {
 /* Signaler un problème : la tuile ouvre l'appareil photo ; « Mes signalements » sous les tuiles quand ce téléphone en a envoyé.
  * ?ouvrir=signaler (raccourci) : fenêtre avec un bouton photo (le navigateur exige un appui pour ouvrir l'appareil photo).
  * ?ouvrir=suivi : Mes signalements (lien des e-mails envoyés aux habitants). */
-const VERSION = "pilote-172066c";
+const VERSION = "pilote-37e61ad";
 function surveillerVersion() {
   if (!/^[\w.-]{1,40}$/.test(VERSION) || VERSION === "__" + "VERSION__") return;   // démo / poste de dév
   const voir = () => fetch("version.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
