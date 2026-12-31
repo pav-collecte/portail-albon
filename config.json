@@ -101,5 +101,13 @@
   "mails": {
     "hebergeur": "ovh",
     "webmail": "https://mail.ovh.net/"
+  },
+  "tuiles": {
+    "site": {
+      "secours": {
+        "url": "https://appli.mairie-albon.fr/secours/",
+        "mode": "maintenant"
+      }
+    }
   }
 }
