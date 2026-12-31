@@ -1,7 +1,14 @@
 {
-  "maj": "2026-12-22T12:17:56.413Z",
+  "maj": "2026-12-31T14:17:05.601Z",
   "source": "wordpress",
   "articles": [
+    {
+      "titre": "Voeux 2027 du Maire et des élus d’Albon",
+      "lien": "https://www.mairie-albon.fr/voeux-2027-du-maire-et-des-elus-dalbon/",
+      "date": "2026-12-31T15:07:21.000Z",
+      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/12/facebook-1095190007876491192804673117448-300x300.jpg",
+      "resume": "À l’aube de cette nouvelle année 2027, le Maire et les élus d’Albon présentent leurs vœux à la population. Ils souhaitent à chacune et chacun l’essentiel : la santé, la […]"
+    },
     {
       "titre": "Ambiance de Noël",
       "lien": "https://www.mairie-albon.fr/ambiance-de-noel/",
@@ -64,13 +71,6 @@
       "date": "2026-11-17T10:03:45.000Z",
       "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491146023711128878-240x300.jpg",
       "resume": "La bibliothèque d’Albon organise un café littéraire des auteur.es auto-édité.es le samedi 28 novembre 2026 de 9h à 11h30. Cette matinée sera l’occasion de rencontrer Anne Bezon, auteure invitée, et […]"
-    },
-    {
-      "titre": "Braderie de Noël solidaire – Village de marques Lafuma | Anneyron",
-      "lien": "https://www.mairie-albon.fr/braderie-de-noel-solidaire-village-de-marques-lafuma-anneyron/",
-      "date": "2026-11-17T09:36:03.000Z",
-      "image": "https://www.mairie-albon.fr/wp-content/uploads/2026/11/facebook-1095190007876491145999511131298-212x300.jpg",
-      "resume": "Le Village de marques Lafuma | Anneyron organise une braderie de Noël solidaire du 3 au 6 décembre 2026, rue Victor Lafuma, de 9h à 19h. Cet événement proposera de […]"
     }
   ]
 }
