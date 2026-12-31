@@ -106,7 +106,7 @@
     "site": {
       "secours": {
         "url": "https://appli.mairie-albon.fr/secours/",
-        "mode": "maintenant"
+        "mode": "auto"
       }
     }
   }
