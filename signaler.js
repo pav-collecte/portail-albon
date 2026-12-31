@@ -271,7 +271,8 @@ function brancherTraiter(apres) {
         const corps = { appareil: m.appareil, code: a.code, id: s.id, etat };
         if (fichier) { corps.photo_apres = await reduire(fichier, 1600, .8); corps.vignette_apres = await reduire(fichier, 320, .6); }
         const r = await appelSignal("agent_traiter", corps);
-        Object.assign(s, { etat, message: etat === "regle" ? "Réglé par un agent de la mairie." : "Un agent de la mairie s'en occupe.", vignette_apres: corps.vignette_apres || s.vignette_apres || "" }); garder(m);
+        const m2 = memoire(), s2 = m2.liste.find(x => x.cle === s.cle);   // relu : la liste a pu changer pendant l'envoi
+        if (s2) { Object.assign(s2, { etat, message: etat === "regle" ? "Réglé par un agent de la mairie." : "Un agent de la mairie s'en occupe.", vignette_apres: corps.vignette_apres || s2.vignette_apres || "" }); garder(m2); }
         sonOk(); msg.textContent = r.message || "Noté."; if (SUIVI) SUIVI();
         setTimeout(apres, 900);
       } catch (e) { sonRefus(); msg.textContent = e.message; z.querySelectorAll("button").forEach(b => b.disabled = false); }
@@ -477,8 +478,15 @@ async function annulerEnvoi(cleLocale) {
   const m = memoire(), s = m.liste.find(x => x.cle === cleLocale);
   if (!s) throw new Error("Signalement introuvable sur ce téléphone.");
   if (s.etat === "attente" || !s.id) { await file("effacer", cleLocale).catch(() => {}); m.liste = m.liste.filter(x => x !== s); garder(m); return "Photo supprimée de ce téléphone : elle ne partira pas."; }
-  const r = await appelSignal("signalement_annuler", { appareil: m.appareil, id: s.id });
-  Object.assign(s, { etat: r.etat === "retire" ? "retire" : "annule" }); garder(m); return r.message || "C'est annulé.";
+  let r;
+  try { r = await appelSignal("signalement_annuler", { appareil: m.appareil, id: s.id }); }
+  catch (e) {   // déjà supprimé par la mairie : plus rien à annuler, on le marque « Retiré par la mairie » (effaçable)
+    if (!e.definitif || !/introuvable/i.test(e.message)) throw e;
+    r = { etat: "efface", message: "La mairie l'a déjà retiré : vous pouvez l'effacer de ce téléphone." };
+  }
+  const m2 = memoire(), s2 = m2.liste.find(x => x.cle === cleLocale);   // relu : la liste a pu changer pendant l'attente
+  if (s2) { s2.etat = ["retire", "efface"].includes(r.etat) ? r.etat : "annule"; garder(m2); }
+  return r.message || "C'est annulé.";
 }
 function confirmerAnnulation(bouton, zoneMsg, fini) {
   const local = /Supprimer/.test(bouton.textContent);
@@ -586,6 +594,26 @@ export function acquitterReferent(conf) {
 }
 export const notifReferent = conf => { CONF = conf || CONF; return memoire().notif || ""; };
 export const nbNotifs = conf => { CONF = conf || CONF; const m = memoire(); return m.liste.filter(s => s.nouveau).length + (m.notif ? 1 : 0); };
+/* État des signalements relu sur le serveur (40 par demande, sa limite), puis reporté sur la mémoire du téléphone RELUE APRÈS
+ * la réponse : ce qui a été effacé pendant l'attente reste effacé (31/12, LAURENT : les signalements effacés revenaient).
+ * Signalement que le serveur ne connaît plus (supprimé par la mairie, 19/12) : « Retiré par la mairie », effaçable de l'historique,
+ * au lieu de rester « Reçu » pour toujours. Seulement sur une réponse valide du serveur (liste présente). */
+async function relire(appareil, ids, signalerNouveau) {
+  for (let i = 0; i < ids.length; i += 40) {
+    const lot = ids.slice(i, i + 40), r = await appelSignal("signalement_suivi", { appareil, ids: lot });
+    if (!r || r.ok === false || !Array.isArray(r.signalements)) continue;
+    const m = memoire(), recus = new Map(r.signalements.map(x => [x.id, x]));
+    m.liste.filter(s => s.id && lot.includes(s.id)).forEach(s => {
+      const x = recus.get(s.id);
+      if (!x) { if (!finis(s)) Object.assign(s, { etat: "efface", message: "" }); return; }
+      const change = x.etat && x.etat !== s.etat;
+      if (signalerNouveau && !change) return;
+      Object.assign(s, { etat: x.etat || s.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "", vig_apres: !!x.vig_apres });
+      if (signalerNouveau) s.nouveau = true;
+    });
+    garder(m);
+  }
+}
 export async function verifier(conf) {
   CONF = conf || CONF;
   if (!actif(CONF) || CONF.signalements.demo) return nbNotifs();
@@ -594,25 +622,19 @@ export async function verifier(conf) {
   const m = memoire();
   const ids = m.liste.filter(s => s.id && !finis(s)).map(s => s.id);
   if (ids.length) try {
-    const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
-    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s && x.etat && x.etat !== s.etat) { Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "", vig_apres: !!x.vig_apres }); s.nouveau = true; } });
-    // Signalement que le serveur ne connaît plus (effacé par la mairie, 19/12) : « Retiré par la mairie », effaçable de l'historique,
-    // au lieu de rester « Reçu » pour toujours. Seulement sur une réponse valide du serveur (liste présente).
-    if (r && r.ok !== false && Array.isArray(r.signalements)) {
-      const vus = new Set(r.signalements.map(x => x.id));
-      m.liste.filter(s => s.id && !finis(s) && ids.includes(s.id) && !vus.has(s.id)).forEach(s => { s.etat = "efface"; s.message = ""; });
-    }
+    await relire(m.appareil, ids, true);
   } catch {}
   if (flag && /^\d{4}-/.test(flag)) try {   // demande envoyée (date), pas encore de réponse
-    const r = await appelSignal("referent_etat", { appareil: m.appareil });
+    const r = await appelSignal("referent_etat", { appareil: m.appareil }), n = memoire();
     if (r.etat === "accepte" && r.code) {
       let deja = null; try { deja = localStorage.getItem(cleCode()); } catch {}
-      m.notif = "referent"; m.notifCode = deja && deja !== r.code ? r.code : "";
+      n.notif = "referent"; n.notifCode = deja && deja !== r.code ? r.code : "";
       try { localStorage.setItem(cleRef(), "referent"); if (!deja) localStorage.setItem(cleCode(), r.code); } catch {}
       if (!deja) dispatchEvent(new CustomEvent("pav-code"));
-    } else if (r.etat === "aucune") { m.notif = "refus"; try { localStorage.setItem(cleRef(), "refuse"); } catch {} }
+    } else if (r.etat === "aucune") { n.notif = "refus"; try { localStorage.setItem(cleRef(), "refuse"); } catch {} }
+    garder(n);
   } catch {}
-  garder(m); return nbNotifs();
+  return nbNotifs();
 }
 
 export function ouvrirMes(conf, onChange) { CONF = conf || CONF; SUIVI = onChange || SUIVI; fenetre(); liste(); }
@@ -627,16 +649,21 @@ async function liste() {
     : notif === "refus" ? `<div class="sg-bravo">La mairie ne donne pas suite à votre demande de référent pour le moment. Merci pour votre proposition !</div>` : "";
   const dessiner = note => {
     const l = memoire().liste;
-    ZONE.innerHTML = bandeau + (note ? `<p class="petit al-aide">${esc(note)}</p>` : "")
+    ZONE.innerHTML = bandeau + (note ? `<p class="petit al-aide" data-note>${esc(note)}</p>` : "")
       + (l.length ? l.map(s => `<div class="sg-ligne${vus.has(s.cle || s.id) ? " sg-nouveau" : ""}"><div class="sg-photos"><img alt="" src="${esc(s.vignette || "")}">${s.vignette_apres ? `<img alt="Après" src="${esc(s.vignette_apres)}">` : s.vig_apres && s.id ? `<img alt="Après" data-vig="apres:${esc(s.id)}">` : ""}</div>`
         + `<div class="sg-txt"><b>${esc(s.nom || s.categorie)}</b><span class="petit">${esc(s.adresse || "")}${s.adresse ? " · " : ""}${esc(new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}${s.id ? " · n° " + esc(s.id) : ""}</span>`
         + (s.message ? `<span class="sg-mot">« ${esc(s.message)} »</span>` : "")
         + (s.agent && s.id && (s.etat === "recu" || s.etat === "encours") ? blocTraiter(s.cle, s.etat) : "")
-        + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">${s.etat === "attente" ? "Supprimer (pas encore parti)" : "Annuler"}</button><span class="petit" data-amsg></span>` : "") + `</div>`
+        + (s.etat === "recu" || s.etat === "attente" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-annuler="${esc(s.cle)}">${s.etat === "attente" ? "Supprimer (pas encore parti)" : "Annuler"}</button><span class="petit" data-amsg></span>` : "")
+        + (s.etat === "encours" ? `<button type="button" class="lien-clair sg-lien sg-annuler" data-oter="${esc(s.cle)}">Retirer de ce téléphone</button>` : "") + `</div>`
         + `<span class="sg-etat et-${esc(s.etat)}">${esc(s.etat === "transmis" && s.transmis ? "Transmis : " + s.transmis : ETATS[s.etat] || "")}</span></div>`).join("")
         : `<p class="petit al-aide">Aucun signalement envoyé depuis ce téléphone.</p>`)
       + (l.some(finis) ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien sg-annuler" data-effacer>Effacer l'historique (${l.filter(finis).length} terminé${l.filter(finis).length > 1 ? "s" : ""})</button></p>` : "");
     ZONE.querySelectorAll("[data-annuler]").forEach(a => a.onclick = () => confirmerAnnulation(a, a.nextElementSibling, () => dessiner("")));
+    // Pris en charge (31/12, LAURENT) : ne peut plus être annulé, mais peut quitter ce téléphone ; la mairie continue de s'en occuper.
+    ZONE.querySelectorAll("[data-oter]").forEach(a => a.onclick = () => confirmer(a, "Retirer ce signalement de ce téléphone ? La mairie continue de s'en occuper, mais vous ne verrez plus la suite ici.", "Oui, retirer", () => {
+      const m = memoire(); m.liste = m.liste.filter(x => x.cle !== a.dataset.oter); garder(m); dessiner("Retiré de ce téléphone."); if (SUIVI) SUIVI();
+    }));
     brancherTraiter(() => dessiner(""));
     const bo = ZONE.querySelector("[data-ouvrir-ref]");
     if (bo) bo.onclick = () => { try { const av = localStorage.getItem(cleCode()); if (av && av !== notifCode) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
@@ -647,15 +674,16 @@ async function liste() {
       const m = memoire(); m.liste = m.liste.filter(x => !finis(x)); garder(m); dessiner("Historique effacé de ce téléphone (les signalements en cours restent)."); if (SUIVI) SUIVI();
     });
   };
+  // Question « Oui, effacer / Non, garder » ouverte pendant la mise à jour : ne pas la faire disparaître sous le doigt.
+  const actualiser = note => { if (!ZONE.querySelector(".sg-conf")) return dessiner(note); const n = ZONE.querySelector("[data-note]"); if (n) n.textContent = note; };
   dessiner("Mise à jour…");
   await vider(CONF);
   const m = memoire(), ids = m.liste.filter(s => s.id && !["regle", "refuse", "annule", "retire"].includes(s.etat) || (s.etat === "regle" && !s.vignette_apres && !s.vig_apres && s.id)).map(s => s.id);
-  if (!ids.length) { dessiner(""); return; }
+  if (!ids.length) { actualiser(""); return; }
   try {
-    const r = await appelSignal("signalement_suivi", { appareil: m.appareil, ids });
-    (r.signalements || []).forEach(x => { const s = m.liste.find(y => y.id === x.id); if (s) Object.assign(s, { etat: x.etat, message: x.message || "", transmis: x.transmis || "", compteur: x.compteur, vignette_apres: x.vignette_apres || s.vignette_apres || "", vig_apres: !!x.vig_apres }); });
-    garder(m); dessiner(""); if (SUIVI) SUIVI();
-  } catch (e) { dessiner(e.message); }
+    await relire(m.appareil, ids, false);
+    actualiser(""); if (SUIVI) SUIVI();
+  } catch (e) { actualiser(e.message); }
 }
 
 /* Lien ?ouvrir=referent (encart « Devenez référent » de la météo des points de tri, 19/12) :
