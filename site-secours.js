@@ -6,7 +6,9 @@
  * À l'ouverture de l'appli (puis au retour dessus, au plus toutes les 5 minutes), on interroge le site.
  * Deux échecs de suite, alors que le téléphone a du réseau : le site est en panne.
  * Tous les liens de l'appli vers le site (tuile, actualités, alertes, événements) ouvrent alors la page de secours.
- * Le site répond à nouveau : tout revient seul. */
+ * Le site répond à nouveau : tout revient seul.
+ * Le réglage est relu à chaque retour dans l'appli et toutes les 5 minutes à l'écran : changé dans la console, il s'applique
+ * sans fermer l'appli (31/12/2026 : l'appli restée ouverte gardait « maintenant » après le retour au mode normal). */
 const DOSSIER = "secours/", DELAI = 8000, PAUSE = 5000, RELIRE = 5 * 60 * 1000;
 const hote = u => { try { return new URL(u, location.href).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const attendre = ms => new Promise(r => setTimeout(r, ms));
@@ -35,12 +37,23 @@ export async function adresse(conf) {
   return (mode === "maintenant" || !(await siteRepond(4000))) && await secoursPret() ? page : url;
 }
 
+/* Réglage du moment ; illisible (pas de réseau) : on garde celui d'avant. */
+const relire = conf => fetch("config.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : conf).catch(() => conf);
+
 export function suivre(conf) {
-  if (!regler(conf)) return;
+  let actif = regler(conf), premier = true;
   const voir = async () => {
-    if (enCours || Date.now() - vuA < RELIRE) return;
+    if (enCours) return;
     enCours = true;
     try {
+      if (!premier) {
+        const avant = [actif, site, page, mode, wordpress].join("|");
+        conf = await relire(conf); actif = regler(conf);
+        if (avant !== [actif, site, page, mode, wordpress].join("|")) vuA = 0;   // réglage changé : on n'attend pas les 5 minutes
+      }
+      premier = false;
+      if (!actif) { panne = false; montrer(); return; }
+      if (Date.now() - vuA < RELIRE) return;
       let ok = mode !== "maintenant" && await siteRepond(DELAI);
       if (!ok && !panne && mode !== "maintenant") { await attendre(PAUSE); ok = await siteRepond(DELAI); }
       if (ok) panne = false; else if (await secoursPret()) panne = true;
@@ -56,6 +69,7 @@ export function suivre(conf) {
   document.addEventListener("auxclick", detourner, true);
   setTimeout(voir, mode === "maintenant" ? 0 : 1500);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") voir(); });
+  setInterval(() => { if (!document.hidden) voir(); }, RELIRE);
 }
 
 /* La tuile du site le dit : « En panne : page de secours ». */
