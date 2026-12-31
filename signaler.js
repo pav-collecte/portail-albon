@@ -457,7 +457,8 @@ async function envoyer(s) {
     ${inviter(s.categorie) ? blocInvitation() : ""}
     ${boutonsFin(cleL)}</div>`;
   brancherTraiter(() => liste());
-  brancherInvitation({ lat: POS && POS.lat, lon: POS && POS.lon, adresse: s.adresse || corps.lieu, signalement: r.id });
+  const gps = POS && !POS.manuel ? POS : {};   // point placé à la main : la position du téléphone est demandée à l'inscription
+  brancherInvitation({ lat: gps.lat, lon: gps.lon, signalement: r.id });
   brancherFin();
 }
 const boutonsFin = (cle, lib) => `<div class="sg-fin"><button type="button" class="second" data-mes>Mes signalements</button><button type="button" class="al-publier" data-ok>Terminé</button></div>`
@@ -513,15 +514,22 @@ const referentsOuverts = () => !!(CONF.signalements && CONF.signalements.referen
 function inviter() { return !AGENT && referentsOuverts(); }
 const nomMeteo = () => { const t = CONF.tuiles && CONF.tuiles.meteo && CONF.tuiles.meteo.titre; return t ? "« " + t + " »" : "météo des poubelles"; };
 const blocInvitation = (sansMeteo) => `<div class="sg-ref"><p><span aria-hidden="true">🙋</span> <b>Envie d'aider votre quartier ?</b></p>
-  <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité.</p>
+  <p>Devenez <b>référent de votre quartier</b> : quand vous sortez vos poubelles, prenez-les de temps en temps en photo. La ${esc(nomMeteo())} est plus juste pour tout le monde, et vos signalements passent en priorité dès 3 photos utiles.</p>
   <p class="sg-jeu">🏆 <b>Et jouez au challenge du mois</b> : chaque photo rapporte des points, avec un pseudo et sa mascotte. Le podium repart à zéro chaque mois.</p>
   ${lienMeteo() && !sansMeteo ? `<button type="button" class="sg-btn-meteo" data-meteo><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Voir la ${esc(nomMeteo().replace(/« | »/g, ""))}</button>` : ""}
   <form class="sg-ref-inline" data-ref-form novalidate>
     <label class="petit">Votre prénom<input name="prenom" maxlength="40" autocomplete="given-name" enterkeyhint="send" placeholder="Ex. Camille" required></label>
     <p class="al-msg ko" data-rmsg hidden></p>
     <button type="submit" class="al-publier">Devenir référent</button>
-    <p class="petit al-aide">${CONF.signalements && CONF.signalements.referents_valider === true ? "La mairie valide, puis votre accès s'ouvre tout seul dans cette appli (🔔)." : "Votre accès s'ouvre tout de suite dans cette appli."} Seul votre prénom est gardé, effacé si vous arrêtez.</p></form></div>`;
+    <p class="petit al-aide">${CONF.signalements && CONF.signalements.referents_valider === true ? "La mairie valide, puis votre accès s'ouvre tout seul dans cette appli (🔔)." : "Votre accès s'ouvre tout de suite dans cette appli."} Votre position vérifie que vous êtes dans la commune. Nous gardons votre prénom et votre quartier (la rue, sans le numéro). Pour arrêter, dites-le à la mairie.</p></form></div>`;
 /* Demande en un geste (15/12, sixtine) : le prénom se saisit directement dans l'encadré, plus de page à part. */
+/* Position du téléphone pour l'inscription (31/12, LAURENT : référent seulement depuis la commune). */
+const positionActuelle = () => new Promise((ok, ko) => {
+  if (!navigator.geolocation) return ko(new Error("Ce téléphone ne donne pas sa position : la mairie peut vous inscrire, contactez-la."));
+  navigator.geolocation.getCurrentPosition(p => ok({ lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6) }),
+    e => ko(new Error(e && e.code === 1 ? "Autorisez la position pour cette appli dans les réglages du téléphone, puis réessayez : elle montre que vous êtes dans la commune."
+      : "Votre position est introuvable ici. Réessayez dehors ou près d'une fenêtre.")), { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 });
+});
 function brancherInvitation(lieu) {
   brancherMeteo(); lieu = lieu || {};
   const f = ZONE.querySelector("[data-ref-form]"); if (!f) return;
@@ -534,9 +542,10 @@ function brancherInvitation(lieu) {
     e.preventDefault(); debloquerSon();
     const prenom = f.prenom.value.trim();
     if (prenom.length < 2) { dire("Indiquez votre prénom."); f.prenom.focus(); return; }
-    dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Envoi…";
+    dire(""); const bt = f.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Recherche de votre position…";
     try {
-      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: lieu.lat, lon: lieu.lon, adresse: lieu.adresse || "", signalement: lieu.signalement || "" });
+      const p = lieu.lat ? lieu : await positionActuelle(); bt.textContent = "Envoi…";
+      const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: p.lat, lon: p.lon, signalement: lieu.signalement || "" });
       sonOk();
       if (r.accepte && r.code) { accesReferent(r.code, f.closest(".sg-ref"), r.nom || prenom); return; }
       try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
@@ -556,6 +565,7 @@ function accesReferent(code, bloc, nom) {
   const nomBouton = CONF.tuiles && CONF.tuiles.collecte_referent || "Photographier les poubelles";
   bloc.innerHTML = `<p><b>🎉 Bienvenue ${esc(nom)}, vous êtes référent de votre quartier !</b></p>
     <p>Votre bouton, c'est <b>📷 « ${esc(nomBouton)} »</b>, dans <b>« Mes outils »</b> en haut de l'appli. Touchez-le quand vous passez devant un point de tri : votre photo met à jour la météo des poubelles et vous rapporte des points au 🏆 challenge du mois.</p>
+    <p>⭐ Après 3 photos utiles (prises devant un point de tri) ou signalements suivis par la mairie, vos signalements passent en priorité.</p>
     <button type="button" class="al-publier" data-montrer>👆 Me montrer mon bouton</button>`
     // iPhone (21/12, sixtine) : l'appli ajoutée à l'écran d'accueil ne reprend pas ce code ; on le donne à copier tout de suite.
     + (/iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.standalone !== true

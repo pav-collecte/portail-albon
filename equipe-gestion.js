@@ -166,7 +166,8 @@ function fiche(id, info) {
       `<div class="eq-actions"><button type="button" class="eq-ligne" data-act="code">🔁 Nouveau code (téléphone perdu, départ…)</button>`
       + (ref ? "" : `<button type="button" class="eq-ligne" data-act="role">${p.role === "admin" ? "🛡️ Retirer « administrateur terrain »" : "🛡️ Passer administrateur terrain"}</button>`)
       + `<button type="button" class="eq-ligne" data-act="actif">${off ? "▶️ Rendre l'accès" : "⏸ Suspendre (garde ses droits)"}</button>`
-      + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`);
+      + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`
+      + (ref ? `<p class="petit al-aide">Suspendre bloque aussi une nouvelle inscription depuis son téléphone. Retirer efface sa fiche : la personne pourra se réinscrire.</p>` : ""));
   if (info) dire(info[0], info[1]);
   ZONE.querySelector("[data-retour]").onclick = () => grille();
   const fp = ZONE.querySelector("[data-points]");
