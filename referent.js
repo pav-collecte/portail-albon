@@ -41,7 +41,7 @@ async function charger(message) {
   const nbM = tous.filter(s => masques.includes(s.id)).length;
   ZONE.innerHTML = (message ? `<p class="al-msg ok" role="status">${esc(message)}</p>` : "")
     + `<div class="mq-meteo" data-meteo-quartier hidden></div>`
-    + `<p class="petit al-aide">Merci ${esc(r.nom || "")} ! ${r.rayon ? "Signalements à moins de " + esc(distance(r.rayon)) + " de chez vous." : "Signalements de la commune."} Un appui suffit pour aider la mairie.</p>`
+    + `<p class="petit al-aide">Merci ${esc(r.nom || "")} ! ${r.rayon ? "Signalements à moins de " + esc(distance(r.rayon)) + " de chez vous." : "Signalements de toute la commune."} Un appui suffit pour aider la mairie.</p>`
     + (r.utiles_min ? `<p class="petit al-aide">⭐ ${r.prioritaire ? "Vos signalements passent en priorité." : `${r.utiles} sur ${r.utiles_min} : après ${r.utiles_min} photos ou signalements utiles, vos signalements passent en priorité.`}</p>` : "")
     + (l.length ? l.map(s => {
       const ouvert = s.etat !== "regle";
@@ -50,14 +50,14 @@ async function charger(message) {
         + `<span class="petit">${esc(s.adresse || "")}${s.distance != null ? " · " + esc(distance(s.distance)) : ""} · ${esc(quand(s.date))}</span>`
         + (ouvert ? `<div class="sg-quartier-btn"><button type="button" class="second" data-quoi="toujours"${s.confirme ? " disabled" : ""}>${s.confirme ? "✓ Confirmé" : "Toujours là"}</button><button type="button" class="second" data-quoi="regle">Réglé, vu sur place</button></div><span class="petit" data-qmsg></span>` : "")
         + `</div><span class="sg-etat et-${esc(s.etat)}">${esc(ETATS[s.etat] || "")}</span><button type="button" class="mq-masquer" data-cacher-incident aria-label="${m ? "Réafficher" : "Masquer"}" title="${m ? "Réafficher" : "Masquer de mon écran"}">${m ? "↺" : "×"}</button></div>`;
-    }).join("") : `<p class="petit al-aide">${nbM ? "Rien d'autre à voir : les incidents restants sont masqués." : "Rien de signalé autour de chez vous en ce moment. 👍"}</p>`)
+    }).join("") : `<p class="petit al-aide">${nbM ? "Rien d'autre à voir : les incidents restants sont masqués." : (r.rayon ? "Rien de signalé autour de chez vous en ce moment. 👍" : "Rien de signalé dans la commune en ce moment. 👍")}</p>`)
     + (nbM ? `<p class="sg-effacer"><button type="button" class="lien-clair sg-lien" data-voir-masques>${VOIR_MASQUES ? "Cacher les incidents masqués" : "Voir les incidents masqués (" + nbM + ")"}</button></p>` : "");
   ZONE.querySelectorAll("[data-cacher-incident]").forEach(b => b.onclick = () => {
     const id = b.closest("[data-id]").dataset.id, ms = lireMasques();
     garderMasques(ms.includes(id) ? ms.filter(x => x !== id) : ms.concat(id)); charger();
   });
   const vm = ZONE.querySelector("[data-voir-masques]"); if (vm) vm.onclick = () => { VOIR_MASQUES = !VOIR_MASQUES; charger(); };
-  meteoQuartier(ZONE.querySelector("[data-meteo-quartier]"), r.centre, r.rayon);
+  meteoQuartier(ZONE.querySelector("[data-meteo-quartier]"), r.centre, r.rayon, r.favoris);
   ZONE.querySelectorAll("[data-quoi]").forEach(b => b.onclick = async () => {
     const d = b.closest("[data-id]"), msg = d.querySelector("[data-qmsg]");
     d.querySelectorAll("button").forEach(x => x.disabled = true); msg.textContent = "…";
@@ -66,29 +66,32 @@ async function charger(message) {
   });
 }
 
+/* 01/01 (LAURENT) : sans quartier fixé par la mairie, tous les points de la commune, ses favoris (d'après ses photos) en premier. */
 /* Météo des points de tri DU QUARTIER (15/12, demande de sixtine) : mêmes données et même calcul que la page publique
  * de la météo (donnees.json + bac-score.js de la Collecte), limités aux points de tri à moins de « rayon » de chez le référent. */
 const COULEUR = { A: "#2E7D4F", B: "#65A30D", C: "#CA8A04", D: "#EA580C", E: "#DC2626" };
-async function meteoQuartier(el, centre, rayon) {
+async function meteoQuartier(el, centre, rayon, favoris) {
   const page = CONF.habitants && CONF.habitants.meteo;
-  if (!el || !/^https:\/\//.test(page || "") || !centre || !rayon) return;
+  if (!el || !/^https:\/\//.test(page || "")) return;
+  const zone = !!(centre && rayon), fav = favoris || [], rang = c => fav.includes(c) ? fav.indexOf(c) : fav.length;
   try {
     const base = new URL("./", page.split("#")[0]).href;
     const [BS, CF, d] = await Promise.all([import(base + "bac-score.js"), import(base + "config.js"), fetch(base + "donnees.json", { cache: "no-cache" }).then(x => x.json())]);
     await CF.chargerBareme(BS.appliquerBareme, base + "../bareme.json").catch(() => {});
-    const n = BS.normaliser(d), loin = s => { const R = 6371000, k = Math.PI / 180, a = Math.sin((s.lat - centre.lat) * k / 2) ** 2 + Math.cos(centre.lat * k) * Math.cos(s.lat * k) * Math.sin((s.lon - centre.lon) * k / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); };
-    const sites = new Set(n.REF.filter(x => isFinite(x.lat) && isFinite(x.lon) && loin(x) <= rayon).map(x => x.site));
+    const n = BS.normaliser(d), loin = s => { if (!zone) return 0; const R = 6371000, k = Math.PI / 180, a = Math.sin((s.lat - centre.lat) * k / 2) ** 2 + Math.cos(centre.lat * k) * Math.cos(s.lat * k) * Math.sin((s.lon - centre.lon) * k / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); };
+    const sites = new Set(n.REF.filter(x => !zone || (isFinite(x.lat) && isFinite(x.lon) && loin(x) <= rayon)).map(x => x.site));
     const res = BS.resume(n.REF.filter(x => sites.has(x.site)), n.OBS.filter(o => sites.has(o.site)), { commune: n.commune });
-    const pts = res.points.map(p => Object.assign(p, { d: loin(n.REF.find(x => x.site === p.code)) })).sort((a, b) => a.d - b.d);
+    const pts = res.points.map(p => Object.assign(p, { d: loin(n.REF.find(x => x.site === p.code)) })).sort((a, b) => rang(a.code) - rang(b.code) || a.d - b.d || String(a.nom).localeCompare(String(b.nom)));
     const pastille = (l, grand) => `<span class="mq-lettre${grand ? " grand" : ""}" style="background:${COULEUR[l] || "#9CA3AF"}">${esc(l || "?")}</span>`;
-    el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>Météo de mon quartier</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} emplacement${pts.length > 1 ? "s" : ""} de poubelles à moins de ${esc(distance(rayon))}</span></div></div>`
-      + (pts.length ? `<ul class="mq-liste">${pts.map(p => `<li>${pastille(p.lettre)}<span><b>${esc(p.nom)}</b><span class="petit">${esc(distance(Math.round(p.d)))}${p.dernier ? " · relevé " + esc(quand(p.dernier)) : " · jamais relevé"}</span></span></li>`).join("")}</ul>`
-        : `<p class="petit al-aide">Aucune poubelle enregistrée près de chez vous.</p>`)
-      + `<button type="button" class="sg-btn-meteo" data-meteo-detail><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Photos et historique de mon quartier</button>`
+    el.innerHTML = `<div class="mq-tete">${pastille(res.global && res.global.lettre, true)}<div><b>${zone ? "Météo de mon quartier" : "Mes points de collecte"}</b><span class="petit">${res.global ? esc(res.global.lab) + " · " : ""}${pts.length} emplacement${pts.length > 1 ? "s" : ""} de poubelles${zone ? " à moins de " + esc(distance(rayon)) : " dans la commune"}</span></div></div>`
+      + (zone ? "" : `<p class="petit al-aide">${fav.length ? "⭐ Vos points favoris, d'après vos photos, sont en premier." : "Vous pouvez photographier tous les points. Vos favoris ⭐ se feront tout seuls, d'après vos photos."}</p>`)
+      + (pts.length ? `<ul class="mq-liste">${pts.map(p => `<li>${pastille(p.lettre)}<span><b>${fav.includes(p.code) ? "⭐ " : ""}${esc(p.nom)}</b><span class="petit">${zone ? esc(distance(Math.round(p.d))) + " · " : ""}${p.dernier ? "relevé " + esc(quand(p.dernier)) : "jamais relevé"}</span></span></li>`).join("")}</ul>`
+        : `<p class="petit al-aide">Aucune poubelle enregistrée${zone ? " près de chez vous" : ""}.</p>`)
+      + `<button type="button" class="sg-btn-meteo" data-meteo-detail><span class="ico-meteo" aria-hidden="true">${ICONES.meteo}</span> Photos et historique${zone ? " de mon quartier" : ""}</button>`
       + `<p class="petit al-aide">Une photo avec « Photographier les poubelles » met cette météo à jour.</p>`;
     el.hidden = false;
     // Le détail = exactement la page Météo, limitée au quartier (?autour=lat,lon,rayon), en plein écran.
-    const voir = () => pleinEcran(page.split("#")[0].split("?")[0] + "?autour=" + [centre.lat, centre.lon, rayon].map(x => +(+x).toFixed(6)).join(","));
+    const voir = () => pleinEcran(page.split("#")[0].split("?")[0] + (!zone ? "" : "?autour=" + [centre.lat, centre.lon, rayon].map(x => +(+x).toFixed(6)).join(",")), zone ? undefined : "Météo des poubelles");
     el.querySelector("[data-meteo-detail]").onclick = voir;
     el.querySelector(".mq-tete").onclick = voir; el.querySelector(".mq-tete").style.cursor = "pointer";
   } catch (e) { /* météo indisponible : la liste des signalements suffit */ }

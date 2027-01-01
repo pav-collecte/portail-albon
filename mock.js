@@ -99,7 +99,7 @@ export async function repondreSignal(b) {
   }
   if (b.action === "referent_liste" || b.action === "referent_confirmer") {
     if (String(b.code || "").trim().toUpperCase() !== "DEMO-REF") return { ok: false, message: "Code inconnu ou suspendu." };
-    if (b.action === "referent_liste") return { ok: true, nom: "Léa", rayon: 800, centre: { lat: 45.2449, lon: 4.8603 }, prioritaire: false, utiles: 1, utiles_min: 3, signalements: SIG.filter(s => ["recu", "encours", "transmis"].includes(s.etat)).map((s, i) => ({ id: s.id, date: s.date, nom: s.nom, adresse: s.adresse, etat: s.etat, compteur: s.compteur, distance: 120 + i * 140, confirme: !!s.confirme })) };
+    if (b.action === "referent_liste") return { ok: true, nom: "Léa", rayon: 0, centre: null, favoris: [], prioritaire: false, utiles: 1, utiles_min: 3, signalements: SIG.filter(s => ["recu", "encours", "transmis"].includes(s.etat)).map((s, i) => ({ id: s.id, date: s.date, nom: s.nom, adresse: s.adresse, etat: s.etat, compteur: s.compteur, distance: null, confirme: !!s.confirme })) };
     const s = SIG.find(x => x.id === b.id); if (!s) return { ok: false, message: "Signalement introuvable." };
     if (b.quoi === "toujours") { if (s.confirme) return { ok: true, deja: true, message: "Déjà confirmé. Merci !" }; s.confirme = true; s.compteur++; if (s.priorite === "normale") s.priorite = "haute"; return { ok: true, message: "Merci : la mairie voit que c'est toujours là." }; }
     return { ok: true, message: "Merci : la mairie est prévenue." };

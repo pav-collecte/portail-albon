@@ -561,6 +561,7 @@ function accesReferent(code, bloc, nom) {
   const nomBouton = CONF.tuiles && CONF.tuiles.collecte_referent || "Photographier les poubelles";
   bloc.innerHTML = `<p><b>🎉 Bienvenue ${esc(nom)}, vous êtes référent de votre quartier !</b></p>
     <p>Votre bouton, c'est <b>📷 « ${esc(nomBouton)} »</b>, dans <b>« Mes outils »</b> en haut de l'appli. Touchez-le quand vous passez devant un point de tri : votre photo met à jour la météo des poubelles et vous rapporte des points au 🏆 challenge du mois.</p>
+    <p>📍 Tous les points de collecte de la commune vous sont ouverts. Vos favoris ⭐ se feront tout seuls, d'après vos photos.</p>
     <p>⭐ Après 3 photos utiles (prises devant un point de tri) ou signalements suivis par la mairie, vos signalements passent en priorité.</p>
     <button type="button" class="al-publier" data-montrer>👆 Me montrer mon bouton</button>`
     // iPhone (21/12, sixtine) : l'appli ajoutée à l'écran d'accueil ne reprend pas ce code ; on le donne à copier tout de suite.
