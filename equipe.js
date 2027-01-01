@@ -3,7 +3,7 @@
  * (Agenda) si la commune a l'Agenda et que la personne y a droit.
  * Le code est gardé sur l'appareil (cloisonné par commune) jusqu'à « Se déconnecter ». */
 import { ICONES, outilsVisibles, lienMails } from "./tuiles.js";
-import { appel, appelSignal, oublierLectures } from "./serveur.js";
+import { acces, appel, appelSignal, oublierLectures } from "./serveur.js";
 
 /* Tuile « Alertes » (droit « alertes » renvoyé par le serveur) : ouvre l'écran de l'équipe dans le portail. */
 const ALERTE_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>`;
@@ -18,17 +18,13 @@ const MSG_ICO = `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 
 let SIGNAL_DEMANDE = (() => { try { const q = new URLSearchParams(location.search), v = q.get("signalement"); return /^[0-9]{1,8}$/.test(v || "") ? v : q.get("referents") === "1" ? "referents" : ""; } catch { return ""; } })();
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let CONF = {}, CLE = "pav-portail-code";
-const lire = () => { try { return localStorage.getItem(CLE); } catch { return null; } };
-const ecrire = v => { try { v == null ? localStorage.removeItem(CLE) : localStorage.setItem(CLE, v); } catch {} };
+let CONF = {};
+const lire = acces.ouvert;
 
-export function regler(conf) { CONF = conf || {}; CLE = "pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune"); }
-/* Deux accès sur un même téléphone (15/12, sixtine : élue ET référente en test) : le code remplacé est gardé à part
- * et « Basculer » passe de l'un à l'autre ; « Se déconnecter » ramène à l'autre accès s'il existe. */
-const cleAutre = () => CLE.replace("pav-portail-code-", "pav-portail-code-autre-");
-const autre = () => { try { return localStorage.getItem(cleAutre()); } catch { return null; } };
-const garderAutre = v => { try { v ? localStorage.setItem(cleAutre(), v) : localStorage.removeItem(cleAutre()); } catch {} };
-const changer = v => { const a = lire(); if (a && v && a !== v) garderAutre(a); ecrire(v); };
+export function regler(conf) { CONF = conf || {}; }
+/* Plusieurs accès sur un même téléphone (15/12, sixtine : élue ET référente en test ; liste dans serveur.js depuis le 01/01) :
+ * l'accès remplacé est gardé, un bouton par autre accès ; « Se déconnecter » ramène à l'accès suivant s'il existe. */
+const changer = acces.passer;
 
 /* Code reçu dans l'adresse (#code=…) : gardé puis retiré de la barre d'adresse. */
 let OUVRIR = "";
@@ -58,7 +54,7 @@ async function retrouverReferent(code) {
     const m = JSON.parse(localStorage.getItem("pav-signal-" + c) || "null");
     if (!m || !m.appareil || !(CONF.signalements && CONF.signalements.endpoint)) return false;
     const r = await appelSignal("referent_etat", { appareil: m.appareil });
-    if (r.etat === "accepte" && r.code && r.code !== code) { garderAutre(r.code); return true; }
+    if (r.etat === "accepte" && r.code && r.code !== code) { acces.ajouter(r.code, true); return true; }
   } catch {}
   return false;
 }
@@ -101,8 +97,7 @@ export async function afficher(el, porte) {
   }
   if (!p || p.ok === false) {
     // Code refusé : si un autre accès est gardé (ex. référent), on y revient au lieu de tout perdre.
-    const a = autre(); garderAutre(null); ecrire(a && a !== code ? a : null);
-    if (a && a !== code) { ERREUR = "Ce code n'est pas reconnu : vous êtes revenu à votre accès précédent."; return afficher(el, porte); }
+    if (acces.fermer()) { ERREUR = "Cet accès n'est plus ouvert à la mairie : vous êtes revenu à votre accès précédent."; return afficher(el, porte); }
     el.hidden = true; porte.hidden = false; rubrique(false); session(null); return; }
   rubrique(true);
   session({ code, nom: p.nom || "", role: p.role || "", droits: p.droits || [], email: p.email || "" });
@@ -113,13 +108,18 @@ export async function afficher(el, porte) {
   const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Photographier les poubelles" }) : t);
   // Référent seul (15/12, sixtine) : encadré « Espace référent » et placé en tête de l'écran (ses nouveaux outils d'abord).
   const refSeul = quartier && !alertes && !signal;
+  acces.noter(p.nom, quartier);
+  const autres = acces.autres();
+  // Mode test (console) : un élu ou un agent peut essayer l'inscription des référents, qui n'est proposée qu'aux habitants.
+  const essaiRef = !quartier && !!CONF.signalements && CONF.signalements.referents !== false && CONF.signalements.referents_test === true && !autres.some(a => a.referent);
   // Mes mails (16/12) : droit « mails » (module coché dans la console + adresse dans l'onglet Agents) et messagerie réglée.
   const mails = (p.droits || []).includes("mails") ? lienMails(CONF.mails, p.email) : "";
   placer(el, refSeul);
   el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
-    + (autre() && autre() !== code ? `<button type="button" class="btn-basculer" data-basculer>${refSeul ? "↔ Passer à mon accès élu / agent" : "↔ Passer à mon accès référent de quartier"}</button>`
-      : refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
+    + autres.map((a, i) => `<button type="button" class="btn-basculer" data-basculer="${i}">↔ Passer à mon ${a.referent ? "accès référent de quartier" : (a.connu ? "accès élu / agent" : "autre accès") + (a.nom ? " · " + esc(a.nom) : "")}</button>`).join("")
+    + (essaiRef ? `<button type="button" class="btn-basculer" data-essai-ref>🙋 Essayer l'inscription de référent (mode test)</button>` : "")
+    + (!autres.length && refSeul ? `<button type="button" class="btn-basculer" data-autre-code>🔑 J'ai aussi un code élu / agent</button><form class="autre-code" data-autre-form hidden><input name="code" autocomplete="off" autocapitalize="characters" placeholder="Votre code élu ou agent" aria-label="Code élu ou agent"><button type="submit" class="al-publier">Entrer</button></form>` : "")
     // 21/12 (sixtine : « j'ai dû chercher le code dans la console ») : dans le navigateur, le code de la personne est montré ici
     // avec « Copier », pour le coller dans l'appli une fois ajoutée à l'écran d'accueil (iPhone : mémoire séparée). Jamais un code ADMIN….
     + (!(navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) && !/^ADMIN/i.test(code)
@@ -139,18 +139,20 @@ export async function afficher(el, porte) {
         + `<button type="button" class="tuile-outil" data-messagerie><span class="pastille sombre">${MSG_ICO}</span><span>Dialogue avec la mairie</span></button>` : "") + `</div>`
       : `<p class="petit clair">Aucun outil ouvert pour ce code dans cette commune.</p>`)
     + `<div class="carte" data-dates hidden></div>`;
-  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; oublierLectures(); const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const jb = document.getElementById("jour-bandeau"); if (jb) jb.hidden = true; const a = autre(); ecrire(a && a !== code ? a : null); garderAutre(null); placer(el, false); afficher(el, porte); };
+  el.querySelector("[data-sortir]").onclick = () => { MES_DATES = []; oublierLectures(); const rb = document.getElementById("rdv-bandeau"); if (rb) rb.hidden = true; const jb = document.getElementById("jour-bandeau"); if (jb) jb.hidden = true; acces.fermer(); placer(el, false); afficher(el, porte); };
   // Accès référent de ce téléphone perdu (déconnexion avant le 15/12 au soir) : redemandé au serveur, gardé comme « autre ».
-  if (!autre() && !quartier && !RETROUVE) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
+  if (!quartier && !RETROUVE && !autres.some(a => a.referent)) { RETROUVE = true; retrouverReferent(code).then(ok => { if (ok) afficher(el, porte); }); }
   ERREUR = "";
   // Référent qui a aussi un code élu / agent : saisi ici, l'accès référent est gardé pour « ↔ Passer à… ».
   const ba2 = el.querySelector("[data-autre-code]"), fa = el.querySelector("[data-autre-form]");
   if (ba2) ba2.onclick = () => { ba2.hidden = true; fa.hidden = false; fa.code.focus(); };
-  if (fa) fa.onsubmit = e => { e.preventDefault(); const c = fa.code.value.trim().toUpperCase(); if (c.length < 4) return; garderAutre(code); ecrire(c); afficher(el, porte); };
+  if (fa) fa.onsubmit = e => { e.preventDefault(); const c = fa.code.value.trim().toUpperCase(); if (c.length < 4) return; changer(c); afficher(el, porte); };
   const bmc = el.querySelector("[data-copier-moncode]");
   if (bmc) bmc.onclick = async () => { try { await navigator.clipboard.writeText(code); bmc.textContent = "Copié ✓"; } catch { bmc.textContent = "Notez-le"; } };
-  const bb = el.querySelector("[data-basculer]");
-  if (bb) bb.onclick = () => { const a = autre(); garderAutre(code); ecrire(a); afficher(el, porte); };
+  // Le bloc change de place (référent en haut, équipe sous les tuiles des habitants) : l'écran le suit, sinon il paraît absent.
+  el.querySelectorAll("[data-basculer]").forEach(b => b.onclick = () => { changer(autres[+b.dataset.basculer].code); afficher(el, porte).then(() => el.scrollIntoView({ block: "start", behavior: "smooth" })); });
+  const ber = el.querySelector("[data-essai-ref]");
+  if (ber) ber.onclick = () => import("./signaler.js").then(m => m.devenirReferent(CONF));
   const ba = el.querySelector("[data-alertes]");
   if (ba) ba.onclick = () => import("./alertes-equipe.js").then(m => m.ouvrir(code, (p.droits || []).includes("alertes_reseaux")));
   if (quartier) try { localStorage.setItem("pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune"), "referent"); } catch {}   // plus d'invitation à devenir référent

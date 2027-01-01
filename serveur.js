@@ -165,3 +165,29 @@ export async function appelJeu(donnees = {}) {
   if (j.ok === false) throw new Error(j.message || "Jeu indisponible.");
   return j;
 }
+
+/* ── Accès gardés sur ce téléphone (01/01, LAURENT : « Passer à mon accès référent » menait à un autre accès d'agent) ──
+ * L'accès ouvert est dans pav-portail-code-<commune> ; les autres, séparés par des espaces, dans pav-portail-code-autre-<commune>.
+ * pav-portail-acces-<commune> retient ce que le serveur a dit de chacun (nom, référent ou non) pour nommer les boutons sans se tromper. */
+const communeId = () => (CONF.commune && CONF.commune.id) || "commune";
+const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} return ""; };
+const cleOuvert = () => "pav-portail-code-" + communeId(), cleAutres = () => "pav-portail-code-autre-" + communeId(), cleConnus = () => "pav-portail-acces-" + communeId();
+const connus = () => { try { return JSON.parse(mem(cleConnus()) || "{}") || {}; } catch { return {}; } };
+const ecrireAutres = l => {
+  mem(cleAutres(), l.join(" "));
+  const c = connus(), ouvert = mem(cleOuvert()), g = {}; Object.keys(c).forEach(k => { if (k === ouvert || l.includes(k)) g[k] = c[k]; });
+  mem(cleConnus(), Object.keys(g).length ? JSON.stringify(g) : "");
+};
+export const acces = {
+  ouvert: () => mem(cleOuvert()) || null,
+  /* Les autres accès : { code, connu, nom, referent }. */
+  autres() { const o = mem(cleOuvert()), c = connus(); return mem(cleAutres()).split(/\s+/).filter((x, i, l) => x && x !== o && l.indexOf(x) === i).map(x => Object.assign({ code: x, connu: !!c[x], nom: "", referent: false }, c[x])); },
+  ajouter(code, referent) { if (!code || code === mem(cleOuvert())) return; ecrireAutres([code].concat(acces.autres().map(a => a.code).filter(x => x !== code)));
+    if (referent) { const c = connus(); c[code] = { nom: "", referent: true }; mem(cleConnus(), JSON.stringify(c)); } },
+  /* Ouvre cet accès ; celui qui était ouvert est gardé. */
+  passer(code) { const av = mem(cleOuvert()), l = acces.autres().map(a => a.code).filter(x => x !== code); mem(cleOuvert(), code); ecrireAutres(av && av !== code ? [av].concat(l) : l); },
+  /* Ferme l'accès ouvert ; rend le suivant, ou null. */
+  fermer() { const l = acces.autres().map(a => a.code); mem(cleOuvert(), l[0] || ""); ecrireAutres(l.slice(1)); return l[0] || null; },
+  /* Réponse du serveur pour l'accès ouvert. Un seul accès référent par téléphone : les essais d'avant sont oubliés. */
+  noter(nom, referent) { const o = mem(cleOuvert()); if (!o) return; const c = connus(); c[o] = { nom: nom || "", referent: !!referent }; mem(cleConnus(), JSON.stringify(c)); if (referent) ecrireAutres(acces.autres().filter(a => !a.referent).map(a => a.code)); },
+};

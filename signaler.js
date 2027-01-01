@@ -4,7 +4,7 @@
  * Sans réseau : le signalement attend sur l'appareil (IndexedDB) et part tout seul au retour du réseau.
  * Réglages par commune (console → Appli mairie → Signalements) : config.json → signalements { endpoint, categories }. */
 import { ICONES } from "./tuiles.js";
-import { appelSignal, vignettesAuFil } from "./serveur.js";
+import { acces, appelSignal, vignettesAuFil } from "./serveur.js";
 import { dessin } from "./sg-dessins.js";
 import { jaugeCarte } from "./jauge.js";
 
@@ -556,11 +556,7 @@ function brancherInvitation(lieu) {
 /* Accès direct (19/12, sixtine : « accès directement sans validation, et lui montrer le bouton qu'il faudra utiliser ») :
    le code est gardé sur le téléphone, « Mes outils » s'ouvre, puis on lui montre SON bouton. */
 function accesReferent(code, bloc, nom) {
-  try {
-    const av = localStorage.getItem(cleCode());
-    if (av && av !== code) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av);
-    localStorage.setItem(cleCode(), code); localStorage.setItem(cleRef(), "referent");
-  } catch {}
+  acces.passer(code); try { localStorage.setItem(cleRef(), "referent"); } catch {}
   dispatchEvent(new CustomEvent("pav-code"));
   const nomBouton = CONF.tuiles && CONF.tuiles.collecte_referent || "Photographier les poubelles";
   bloc.innerHTML = `<p><b>🎉 Bienvenue ${esc(nom)}, vous êtes référent de votre quartier !</b></p>
@@ -599,7 +595,7 @@ const cleCode = () => "pav-portail-code-" + ((CONF.commune && CONF.commune.id) |
 /* Bandeau « Vous êtes référent ! » touché : la nouvelle est lue ; renvoie le code à ouvrir s'il n'est pas déjà celui du téléphone. */
 export function acquitterReferent(conf) {
   CONF = conf || CONF; const m = memoire(), code = m.notifCode || ""; delete m.notif; delete m.notifCode; garder(m);
-  if (code) try { const av = localStorage.getItem(cleCode()); if (av && av !== code) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), code); } catch {}
+  if (code) acces.passer(code);
   return code;
 }
 export const notifReferent = conf => { CONF = conf || CONF; return memoire().notif || ""; };
@@ -676,7 +672,7 @@ async function liste() {
     }));
     brancherTraiter(() => dessiner(""));
     const bo = ZONE.querySelector("[data-ouvrir-ref]");
-    if (bo) bo.onclick = () => { try { const av = localStorage.getItem(cleCode()); if (av && av !== notifCode) localStorage.setItem(cleCode().replace("pav-portail-code-", "pav-portail-code-autre-"), av); localStorage.setItem(cleCode(), notifCode); } catch {} location.reload(); };
+    if (bo) bo.onclick = () => { acces.passer(notifCode); location.reload(); };
     if (referentsOuverts() && !AGENT) { ZONE.insertAdjacentHTML("beforeend", `<div class="sg-devenir"><button type="button" class="al-publier" data-referent>🙋 Devenir référent de mon quartier</button><span class="petit">Accès tout de suite · 🏆 challenge du mois</span></div>`);
       const bl = ZONE.querySelector("[data-referent]"); bl.onclick = () => { const p = bl.parentElement; p.outerHTML = blocInvitation(); brancherInvitation({}); const i = ZONE.querySelector("[data-ref-form] [name=prenom]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } }; }
     const ef = ZONE.querySelector("[data-effacer]");
