@@ -149,6 +149,7 @@ export async function repondreSignal(b) {
 
 /* Gérer l'équipe (18/12) : démonstration, rien n'est envoyé. */
 const EQ = { cols: [{ id: "alertes", nom: "Alerte" }, { id: "signalements", nom: "Signal." }, { id: "mails", nom: "Mails" }, { id: "equipe", nom: "Équipe" }], applis: { agenda: true, salles: true }, commune: "Démo",
+  sites: [["DEM-01", "Îlot École", true], ["DEM-02", "Îlot Stade", true], ["DEM-03", "Îlot Mairie", true], ["DEM-04", "Ancien îlot", false]].map(([code, nom, actif]) => ({ code, nom, actif })),
   personnes: [
     { id: 2, nom: "Marie", actif: "oui", role: "", agenda: "admin", salles: "gestion", email: "marie@mairie-demo.fr", moi: true, outils: { alertes: { on: true }, signalements: { on: true }, mails: { on: true }, equipe: { on: true } } },
     { id: 3, nom: "Paul Martin", actif: "oui", role: "", agenda: "oui", salles: "oui", email: "paul@mairie-demo.fr", outils: { alertes: { on: true }, signalements: { on: false }, mails: { on: true }, equipe: { on: false } } },
@@ -165,6 +166,7 @@ export async function repondreEquipe(c) {
   if (c.action === "equipe_enregistrer") { (c.changements || []).forEach(x => { const q = EQ.personnes.find(y => y.id === x.id); if (!q) return; if (x.agenda) q.agenda = x.agenda; if (x.salles) q.salles = x.salles; Object.keys(x.outils || {}).forEach(o => { q.outils[o] = { on: x.outils[o] }; }); }); return etat((c.changements || []).length + " personne(s) mise(s) à jour (démo)."); }
   if (c.action === "equipe_ajouter") { const id = Math.max(...EQ.personnes.map(x => x.id)) + 1; EQ.personnes.push({ id, nom: c.nom, actif: "oui", role: c.referent ? "referent" : "", agenda: c.agenda || "non", salles: c.salles || "non", email: c.email || "", outils: { alertes: { on: !!(c.outils || {}).alertes }, signalements: { on: !!(c.outils || {}).signalements }, mails: { on: !c.referent && !!(c.outils || {}).mails, interdit: !!c.referent }, equipe: { on: !c.referent && !!(c.outils || {}).equipe, interdit: !!c.referent } } }); return Object.assign(etat(c.nom + " est ajouté (démo)."), { nouveau: { id, nom: c.nom, code: "DEMO-NEW1" } }); }
   if (!p) return { ok: false, message: "La liste a changé." };
+  if (c.action === "equipe_points") { p.points = c.points || []; return etat(p.points.length ? p.nom + " suit " + p.points.length + " points." : p.nom + " ne suit plus aucun point."); }
   if (c.action === "equipe_acces") return { ok: true, code: "DEMO-" + p.id + "XYZ" };
   if (c.action === "equipe_mail") return { ok: true, id: p.id, nom: p.nom, message: "Mail envoyé à " + c.a + " (démo : rien n'est parti)." };
   if (c.action === "equipe_nouveau_code") return { ok: true, code: "DEMO-" + p.id + "NEW", message: "Nouveau code créé (démo)." };
