@@ -88,6 +88,7 @@ export async function afficher(el, porte) {
     if (SIGNAL_DEMANDE) { const f = porte.querySelector("form"); if (f && f.hidden) { f.hidden = false; const m = f.querySelector("[data-msg]"); if (m) m.textContent = SIGNAL_DEMANDE === "referents" ? "Saisissez votre code pour voir les demandes de référent." : "Saisissez votre code pour ouvrir le signalement n° " + SIGNAL_DEMANDE + "."; } }
     return; }
   porte.hidden = true;
+  placer(el, true);   // en tête de l'écran pour tous, élus et agents compris (01/01, LAURENT) ; avant : les référents seulement
   el.hidden = false; el.innerHTML = `<p class="petit clair">Ouverture de vos outils…</p>`;
   let p;
   try { p = await appel("portail_entrer", { code }); }
@@ -106,7 +107,7 @@ export async function afficher(el, porte) {
   const alertes = (p.droits || []).includes("alertes"), signal = (p.droits || []).includes("signalements"), quartier = (p.droits || []).includes("referent");
   // Référent de quartier (15/12) : la Collecte devient « Relever un point de tri » (elle alimente la météo des points de tri).
   const outils = outilsVisibles(CONF, p.droits).map(t => quartier && t.id === "collecte" ? Object.assign({}, t, { titre: "Photographier les poubelles" }) : t);
-  // Référent seul (15/12, sixtine) : encadré « Espace référent » et placé en tête de l'écran (ses nouveaux outils d'abord).
+  // Référent seul (15/12, sixtine) : encadré « Espace référent ».
   const refSeul = quartier && !alertes && !signal;
   acces.noter(p.nom, quartier);
   const autres = acces.autres();
@@ -114,7 +115,6 @@ export async function afficher(el, porte) {
   const essaiRef = !quartier && !!CONF.signalements && CONF.signalements.referents !== false && CONF.signalements.referents_test === true && !autres.some(a => a.referent);
   // Mes mails (16/12) : droit « mails » (module coché dans la console + adresse dans l'onglet Agents) et messagerie réglée.
   const mails = (p.droits || []).includes("mails") ? lienMails(CONF.mails, p.email) : "";
-  placer(el, refSeul);
   el.innerHTML = `<p class="reserve">${refSeul ? "⭐ Espace référent de quartier" : CADENAS + "Réservé aux élus et agents"}</p><div class="outils-tete"><h2>Mes outils${p.nom ? " · " + esc(p.nom) + (p.role ? ", " + esc(p.role) : "") : ""}</h2>`
     + `<button type="button" class="lien-clair" data-sortir>Se déconnecter</button></div>`
     + autres.map((a, i) => `<button type="button" class="btn-basculer" data-basculer="${i}">↔ Passer à mon ${a.referent ? "accès référent de quartier" : (a.connu ? "accès élu / agent" : "autre accès") + (a.nom ? " · " + esc(a.nom) : "")}</button>`).join("")
@@ -149,7 +149,7 @@ export async function afficher(el, porte) {
   if (fa) fa.onsubmit = e => { e.preventDefault(); const c = fa.code.value.trim().toUpperCase(); if (c.length < 4) return; changer(c); afficher(el, porte); };
   const bmc = el.querySelector("[data-copier-moncode]");
   if (bmc) bmc.onclick = async () => { try { await navigator.clipboard.writeText(code); bmc.textContent = "Copié ✓"; } catch { bmc.textContent = "Notez-le"; } };
-  // Le bloc change de place (référent en haut, équipe sous les tuiles des habitants) : l'écran le suit, sinon il paraît absent.
+  // L'écran revient en tête du bloc : on voit tout de suite l'accès ouvert.
   el.querySelectorAll("[data-basculer]").forEach(b => b.onclick = () => { changer(autres[+b.dataset.basculer].code); afficher(el, porte).then(() => el.scrollIntoView({ block: "start", behavior: "smooth" })); });
   const ber = el.querySelector("[data-essai-ref]");
   if (ber) ber.onclick = () => import("./signaler.js").then(m => m.devenirReferent(CONF));
