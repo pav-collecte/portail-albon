@@ -504,6 +504,8 @@ function confirmerAnnulation(bouton, zoneMsg, fini) {
  * Un référent prend de temps en temps une photo des points de tri (elle alimente la météo des points de tri et le podium),
  * suit les signalements de son quartier et ses envois passent en priorité. La mairie accepte ou refuse dans son appli. */
 const cleRef = () => "pav-referent-" + ((CONF.commune && CONF.commune.id) || "commune");
+// Demande en attente (01/01/2027) : le serveur ne garde que l'empreinte du code ; il est donné à la demande, gardé sur ce téléphone, et sert dès que la mairie accepte.
+const cleRefCode = () => "pav-referent-code-" + ((CONF.commune && CONF.commune.id) || "commune");
 const codeGarde = () => { try { return localStorage.getItem("pav-portail-code-" + ((CONF.commune && CONF.commune.id) || "commune")) || ""; } catch { return ""; } };
 // Pas d'invitation si une demande est déjà partie de ce téléphone ou si la personne est déjà référent (repère posé par equipe.js).
 // Un élu ou un agent connecté la voit aussi (pour essayer, ou pour devenir référent de son propre quartier).
@@ -548,7 +550,7 @@ function brancherInvitation(lieu) {
       const r = await appelSignal("referent_demande", { appareil: memoire().appareil, prenom, accord: true, lat: p.lat, lon: p.lon, signalement: lieu.signalement || "" });
       sonOk();
       if (r.accepte && r.code) { accesReferent(r.code, f.closest(".sg-ref"), r.nom || prenom); return; }
-      try { localStorage.setItem(cleRef(), new Date().toISOString()); } catch {}
+      try { localStorage.setItem(cleRef(), new Date().toISOString()); if (r.attente && r.code) localStorage.setItem(cleRefCode(), r.code); } catch {}
       f.closest(".sg-ref").innerHTML = `<p><b>Merci ${esc(prenom)} !</b></p><p>${esc(r.message || "Demande envoyée. Dès que la mairie l'accepte, votre accès s'ouvre tout seul dans cette appli.")}</p>`;
     } catch (x) { sonRefus(); dire(x.message || "Envoi impossible pour le moment."); bt.disabled = false; bt.textContent = "Devenir référent"; }
   };
@@ -633,10 +635,14 @@ export async function verifier(conf) {
   } catch {}
   if (flag && /^\d{4}-/.test(flag)) try {   // demande envoyée (date), pas encore de réponse
     const r = await appelSignal("referent_etat", { appareil: m.appareil }), n = memoire();
-    if (r.etat === "accepte" && r.code) {
+    let garde = ""; try { garde = localStorage.getItem(cleRefCode()) || ""; } catch {}
+    const codeRef = r.code || garde;
+    if (r.etat !== "demande" && r.etat !== "attente") try { localStorage.removeItem(cleRefCode()); } catch {}
+    if (r.etat === "accepte" && !codeRef) { n.notif = "refcode"; try { localStorage.setItem(cleRef(), "referent"); } catch {} }   // demande d'avant, ou téléphone vidé
+    else if (r.etat === "accepte") {
       let deja = null; try { deja = localStorage.getItem(cleCode()); } catch {}
-      n.notif = "referent"; n.notifCode = deja && deja !== r.code ? r.code : "";
-      try { localStorage.setItem(cleRef(), "referent"); if (!deja) localStorage.setItem(cleCode(), r.code); } catch {}
+      n.notif = "referent"; n.notifCode = deja && deja !== codeRef ? codeRef : "";
+      try { localStorage.setItem(cleRef(), "referent"); if (!deja) localStorage.setItem(cleCode(), codeRef); } catch {}
       if (!deja) dispatchEvent(new CustomEvent("pav-code"));
     } else if (r.etat === "aucune") { n.notif = "refus"; try { localStorage.setItem(cleRef(), "refuse"); } catch {} }
     garder(n);
@@ -653,6 +659,7 @@ async function liste() {
   const m0 = memoire(), vus = new Set(m0.liste.filter(s => s.nouveau).map(s => s.cle || s.id)), notif = m0.notif, notifCode = m0.notifCode;
   if (vus.size || notif) { m0.liste.forEach(s => delete s.nouveau); delete m0.notif; delete m0.notifCode; garder(m0); if (SUIVI) SUIVI(); }
   const bandeau = notif === "referent" ? `<div class="sg-bravo"><b>🎉 La mairie a accepté : vous êtes référent !</b> ${notifCode ? `<button type="button" class="al-publier" data-ouvrir-ref>Ouvrir mes outils de référent</button>` : "Vos outils sont dans l'appli, sous « Mes outils »."}</div>`
+    : notif === "refcode" ? `<div class="sg-bravo"><b>🎉 La mairie a accepté : vous êtes référent !</b> Demandez-lui votre code d'accès pour ouvrir « Mes outils ».</div>`
     : notif === "refus" ? `<div class="sg-bravo">La mairie ne donne pas suite à votre demande de référent pour le moment. Merci pour votre proposition !</div>` : "";
   const dessiner = note => {
     const l = memoire().liste;

@@ -3,7 +3,9 @@
  * Même grille « Qui a quoi » que la console : les changements passent en jaune et partent ensemble avec « Enregistrer ».
  * Fiche d'une personne : envoyer son accès (e-mail, SMS, partage, QR à montrer), nouveau code, suspendre, retirer.
  * Ajouter une personne : élu ou agent, ou référent de quartier (jamais « Mes mails » pour un référent).
- * Serveur : webhook pav-equipe (serveur.js → appelEquipe). Les codes ne sont jamais dans la liste : demandés un par un pour l'envoi. */
+ * Serveur : webhook pav-equipe (serveur.js → appelEquipe). Les codes ne sont jamais dans la liste.
+ * 01/01/2027 : le serveur ne garde plus que l'empreinte des codes (DATA.masque). Un code n'est lisible qu'à sa création : il reste ici (NEUFS),
+ * le temps d'envoyer l'accès, et disparaît à la fermeture. Code perdu = « Nouveau code ». Ancien serveur (sans DATA.masque) : comme avant. */
 import { appelEquipe } from "./serveur.js";
 
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -11,8 +13,9 @@ const AG = [["non", "Aucun"], ["oui", "Accès"], ["admin", "Admin"]], SA = [["no
 let CONF = {}, CODE = "", FEN = null, ZONE = null, TITRE = null, DATA = null, ATT = {}, MSG = null, RECH = "";
 const sansAccent = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+const NEUFS = new Map(), cleNeuf = p => p.id + "|" + p.nom, codeNeuf = p => NEUFS.get(cleNeuf(p)) || "";
 export function ouvrir(conf, code) {
-  CONF = conf; CODE = code; ATT = {}; DATA = null; MSG = null;
+  NEUFS.clear(); CONF = conf; CODE = code; ATT = {}; DATA = null; MSG = null;
   FEN = document.getElementById("fen-equipe"); ZONE = FEN.querySelector("[data-zone]"); TITRE = FEN.querySelector("h2");
   const avant = document.activeElement;
   const touche = e => { if (e.key === "Escape") fermer(); };
@@ -144,12 +147,14 @@ function fiche(id, info) {
     p.agenda !== "non" ? ["📅 Agenda" + (p.agenda === "admin" ? " admin" : "")] : [], p.salles !== "non" ? ["🏛️ Salles" + (p.salles === "gestion" ? " gestion" : "")] : [],
     cols.filter(c => ((p.outils || {})[c.id] || {}).on).map(c => c.nom));
   // Référent sans choix de la mairie = tous les points (01/01, LAURENT) : cases cochées à l'écran, liste vide au serveur pour que les points créés plus tard comptent aussi.
-  const parDefaut = ref && !(p.points || []).length;
+  const parDefaut = ref && !(p.points || []).length, neuf = codeNeuf(p), perdu = !!DATA.masque && !neuf;
   ZONE.innerHTML = `<button type="button" class="eq-retour" data-retour>‹ Toute l'équipe</button>`
     + `<p class="al-msg" data-msg hidden role="status"></p>`
     + `<div class="eq-carte"><div>${p.role === "admin" ? "<b>Administrateur terrain</b> · " : ""}${p.email ? esc(p.email) : '<span class="petit">Pas d’e-mail enregistré</span>'}</div><div class="petit">${droits.map(esc).join(" · ")}</div>${off ? '<div class="eq-off">⏸ Accès suspendu</div>' : ""}</div>`
     // Code masqué (21/12, sixtine) : réservé à l'administrateur de la commune (droit « Gérer l'équipe ») ; affiché 20 s et copié sur demande.
-    + (p.moi ? "" : `<div class="eq-carte eq-code"><span>🔑 Code : <b data-code-txt>••••••••</b></span><button type="button" class="eq-btn" data-code-voir>Afficher et copier</button></div>`)
+    + (p.moi ? "" : perdu ? `<div class="eq-carte eq-code"><span>🔒 Son code n'est gardé nulle part : la personne est seule à le connaître.</span></div>`
+      : neuf ? `<div class="eq-carte eq-code"><span>🔑 Nouveau code : <b data-code-txt>${esc(neuf)}</b><br><span class="petit">À envoyer maintenant : il ne sera plus affiché ensuite.</span></span><button type="button" class="eq-btn" data-code-voir>Copier</button></div>`
+      : `<div class="eq-carte eq-code"><span>🔑 Code : <b data-code-txt>••••••••</b></span><button type="button" class="eq-btn" data-code-voir>Afficher et copier</button></div>`)
     // Points suivis (21/12, sixtine) : les points de collecte dont la personne reçoit les alertes (agents et référents de quartier).
     + ((DATA.sites || []).length && !(ref && p.moi) ? `<h3 class="eq-h">Points suivis <span class="petit" data-pts-n></span></h3><form class="eq-carte eq-form" data-points>${ref ? `<p class="petit">${parDefaut ? "Tous les points de la commune lui sont attribués d'office. Ses favoris ⭐ se font d'après ses photos." : "Points choisis par la mairie. Cochez tout pour revenir à la règle de départ : tous les points, favoris ⭐ d'après ses photos."}</p><button type="button" class="eq-btn" data-pts-tout>Tout cocher</button>` : ""}`
       + `<input type="search" data-pts-filtre placeholder="Filtrer (nom ou code)" autocomplete="off">`
@@ -159,13 +164,14 @@ function fiche(id, info) {
     + (!p.moi ? `<details class="eq-carte eq-modif"><summary>✏️ Modifier le nom ou l'e-mail</summary><form class="eq-form" data-modif><label for="eq-mnom">Prénom et nom</label><input id="eq-mnom" name="nom" maxlength="60" required value="${esc(p.nom)}">`
       + `<label for="eq-mmail">E-mail</label><input id="eq-mmail" name="email" type="email" maxlength="120" value="${esc(p.email || "")}"><button type="submit" class="eq-btn eq-plein eq-large">Enregistrer</button></form></details>` : "")
     + (ref && !p.moi ? `<h3 class="eq-h">Son quartier</h3><form class="eq-carte eq-form" data-quartier>${editeurQuartier(p.adresse, p.rayon)}<button type="submit" class="eq-btn eq-plein eq-large">Enregistrer le quartier</button></form>` : "")
-    + `<h3 class="eq-h">Envoyer son accès</h3>`
-    + `<div class="eq-envoi"><button type="button" class="eq-gros" data-env="mail">✉️<span>E-mail</span></button><button type="button" class="eq-gros" data-env="sms">💬<span>SMS</span></button><button type="button" class="eq-gros jaune" data-env="qr">▦<span>QR à montrer</span></button></div>`
+    + (perdu && p.moi ? "" : `<h3 class="eq-h">Envoyer son accès</h3>`)
+    + (perdu ? p.moi ? "" : `<div class="eq-carte"><p class="petit">Code perdu, ou accès jamais envoyé ? Créez un nouveau code : vous pourrez l'envoyer aussitôt. L'ancien ne marchera plus. Si la personne utilise déjà l'appli, rien à faire.</p><button type="button" class="eq-btn eq-plein eq-large" data-act="code">🔑 Créer un nouveau code</button></div>` :
+      `<div class="eq-envoi"><button type="button" class="eq-gros" data-env="mail">✉️<span>E-mail</span></button><button type="button" class="eq-gros" data-env="sms">💬<span>SMS</span></button><button type="button" class="eq-gros jaune" data-env="qr">▦<span>QR à montrer</span></button></div>`)
     + `<form data-mail hidden class="eq-carte eq-mailf"><label for="eq-a">E-mail de ${esc(p.nom.split(" ")[0])}</label><input id="eq-a" type="email" required maxlength="120" autocomplete="off" value="${esc(p.email || "")}"><button type="submit" class="eq-btn eq-plein eq-large">✉️ Envoyer le mail</button><p class="petit">Le mail part de la mairie, mis en forme comme depuis la console (bouton, code, signature). L'envoi est noté dans le journal.</p></form>`
     + `<div data-qr hidden class="eq-carte eq-qr"></div>`
     + `<h3 class="eq-h">Autres actions</h3>`
     + (p.moi ? `<p class="petit al-aide">C'est vous : votre code et votre accès se gèrent dans la console.</p>` :
-      `<div class="eq-actions"><button type="button" class="eq-ligne" data-act="code">🔁 Nouveau code (téléphone perdu, départ…)</button>`
+      `<div class="eq-actions">` + (perdu ? "" : `<button type="button" class="eq-ligne" data-act="code">🔁 Nouveau code (téléphone perdu, départ…)</button>`)
       + (ref ? "" : `<button type="button" class="eq-ligne" data-act="role">${p.role === "admin" ? "🛡️ Retirer « administrateur terrain »" : "🛡️ Passer administrateur terrain"}</button>`)
       + `<button type="button" class="eq-ligne" data-act="actif">${off ? "▶️ Rendre l'accès" : "⏸ Suspendre (garde ses droits)"}</button>`
       + `<button type="button" class="eq-ligne danger" data-act="retirer">Retirer de l'équipe</button></div>`
@@ -187,7 +193,7 @@ function fiche(id, info) {
   }
   const fm = ZONE.querySelector("[data-modif]");
   if (fm) fm.onsubmit = async e => { e.preventDefault(); const bt = fm.querySelector("[type=submit]"); bt.disabled = true; bt.textContent = "Enregistrement…";
-    try { DATA = await appelEquipe("equipe_modifier", { code: CODE, id: p.id, nom: p.nom, nouveau_nom: fm.nom.value.trim(), email: fm.email.value.trim() }); const q = (DATA.personnes || []).find(x => x.id === p.id); fiche(q ? q.id : p.id, ["✓ " + DATA.message, "ok"]); }
+    try { DATA = await appelEquipe("equipe_modifier", { code: CODE, id: p.id, nom: p.nom, nouveau_nom: fm.nom.value.trim(), email: fm.email.value.trim() }); const q = (DATA.personnes || []).find(x => x.id === p.id); if (q && neuf) NEUFS.set(cleNeuf(q), neuf); fiche(q ? q.id : p.id, ["✓ " + DATA.message, "ok"]); }
     catch (er) { bt.disabled = false; bt.textContent = "Enregistrer"; dire(er.message, "ko"); } };
   const fq = ZONE.querySelector("[data-quartier]");
   if (fq) { const lireQ = brancherQuartier(fq); const rayAvant = String(+p.rayon || 0);
@@ -199,7 +205,7 @@ function fiche(id, info) {
       try { DATA = await appelEquipe("equipe_quartier", { code: CODE, id: p.id, nom: p.nom, quartier: q.garder ? { garder: true, rayon: +fq.querySelector("[data-q-rayon]").value || 0 } : q }); fiche(p.id, ["✓ " + DATA.message, "ok"]); }
       catch (er) { bt.disabled = false; bt.textContent = "Enregistrer le quartier"; dire(er.message, "ko"); }
     }; }
-  const acces = async () => (await appelEquipe("equipe_acces", { code: CODE, id: p.id, nom: p.nom })).code;
+  const acces = async () => { if (neuf) return neuf; const r = await appelEquipe("equipe_acces", { code: CODE, id: p.id, nom: p.nom }); if (!r.code) { if (r.masque && !DATA.masque) { DATA.masque = true; setTimeout(() => fiche(p.id), 2500); } throw new Error(r.message || "Code non affichable."); } return r.code; };
   const bcv = ZONE.querySelector("[data-code-voir]");
   if (bcv) bcv.onclick = async () => {
     const t = ZONE.querySelector("[data-code-txt]"); bcv.disabled = true;
@@ -208,7 +214,7 @@ function fiche(id, info) {
       t.textContent = cc;
       let copie = false; try { await navigator.clipboard.writeText(cc); copie = true; } catch {}
       bcv.textContent = copie ? "Copié ✓" : "Notez-le";
-      clearTimeout(bcv._t); bcv._t = setTimeout(() => { if (t.isConnected) { t.textContent = "••••••••"; bcv.textContent = "Afficher et copier"; bcv.disabled = false; } }, 20000);
+      clearTimeout(bcv._t); bcv._t = setTimeout(() => { if (t.isConnected && neuf) { bcv.textContent = "Copier"; bcv.disabled = false; } else if (t.isConnected) { t.textContent = "••••••••"; bcv.textContent = "Afficher et copier"; bcv.disabled = false; } }, 20000);
     } catch (e) { dire(e.message, "ko"); bcv.disabled = false; }
   };
   ZONE.querySelectorAll("[data-env]").forEach(b => b.onclick = async () => {
@@ -238,7 +244,7 @@ function fiche(id, info) {
     const f = e.target, btn = f.querySelector("button"), a = f.querySelector("input").value.trim();
     btn.disabled = true; btn.textContent = "Envoi…";
     try {
-      const r = await appelEquipe("equipe_mail", { code: CODE, id: p.id, nom: p.nom, a, lien: adressePortail("").replace(/#.*$/, "") });
+      const r = await appelEquipe("equipe_mail", { code: CODE, id: p.id, nom: p.nom, a, lien: adressePortail("").replace(/#.*$/, ""), code_neuf: neuf || undefined });
       if (!p.email) p.email = a;
       f.hidden = true; dire("✓ " + r.message, "ok");
     } catch (er) { dire(er.message, "ko"); }
@@ -249,10 +255,11 @@ function fiche(id, info) {
     if (a !== "actif" && a !== "role" && b.dataset.sur !== "1") { b.dataset.sur = "1"; b.textContent = a === "code" ? "Toucher encore : l'ancien code ne marchera plus" : "Toucher encore pour retirer " + p.nom.split(" ")[0]; return; }
     b.disabled = true;
     try {
-      if (a === "code") { const r = await appelEquipe("equipe_nouveau_code", { code: CODE, id: p.id, nom: p.nom }); return fiche(p.id, ["✓ " + r.message, "ok"]); }
+      if (a === "code") { const r = await appelEquipe("equipe_nouveau_code", { code: CODE, id: p.id, nom: p.nom }); if (r.code) NEUFS.set(cleNeuf(p), String(r.code)); return fiche(p.id, ["✓ " + r.message, "ok"]); }
       if (a === "role") { DATA = await appelEquipe("equipe_role", { code: CODE, id: p.id, nom: p.nom, admin: p.role !== "admin" }); return fiche(p.id, ["✓ " + DATA.message, "ok"]); }
       if (a === "actif") { DATA = await appelEquipe("equipe_actif", { code: CODE, id: p.id, nom: p.nom, actif: off }); return fiche(p.id, ["✓ " + DATA.message, "ok"]); }
-      DATA = await appelEquipe("equipe_retirer", { code: CODE, id: p.id, nom: p.nom }); ATT = {}; MSG = ["✓ " + DATA.message, "ok"]; grille();
+      DATA = await appelEquipe("equipe_retirer", { code: CODE, id: p.id, nom: p.nom }); NEUFS.clear(); ATT = {};   // les numéros de ligne ont changé
+      MSG = ["✓ " + DATA.message, "ok"]; grille();
     } catch (e) { b.disabled = false; dire(e.message, "ko"); }
   });
 }
@@ -282,7 +289,7 @@ function ajouter() {
       const corps = { code: CODE, nom: f.nom.value.trim(), email: f.email.value.trim(), referent: ref };
       if (ref) { const q = lireQ(); if (q) corps.quartier = q; else if (f.querySelector("[data-q-adr]").value.trim()) { bt.disabled = false; bt.textContent = "Ajouter"; dire("Touchez « 📍 Trouver » pour placer le quartier (ou videz l'adresse).", "ko"); return; } }
       if (!ref) { corps.agenda = f.agenda ? f.agenda.value : "non"; corps.salles = f.salles ? f.salles.value : "non"; corps.outils = {}; cols.forEach(c => { corps.outils[c.id] = !!(f["o-" + c.id] && f["o-" + c.id].checked); }); }
-      try { DATA = await appelEquipe("equipe_ajouter", corps); fiche(DATA.nouveau.id, ["✓ " + DATA.message + " Envoyez-lui maintenant son accès.", "ok"]); }
+      try { DATA = await appelEquipe("equipe_ajouter", corps); { const q = (DATA.personnes || []).find(x => x.id === DATA.nouveau.id); if (q && DATA.nouveau.code) NEUFS.set(cleNeuf(q), String(DATA.nouveau.code)); } fiche(DATA.nouveau.id, ["✓ " + DATA.message + " Envoyez-lui maintenant son accès.", "ok"]); }
       catch (er) { bt.disabled = false; bt.textContent = "Ajouter"; dire(er.message, "ko"); }
     };
     setTimeout(() => f.nom.focus(), 50);

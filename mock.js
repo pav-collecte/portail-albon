@@ -161,13 +161,13 @@ export async function repondreEquipe(c) {
   await new Promise(ok => setTimeout(ok, 300));
   if (String(c.code || "").toUpperCase() !== "DEMO-ELU") return { ok: false, message: "Réservé à l'administrateur de la commune." };
   const p = EQ.personnes.find(x => x.id === +c.id);
-  const etat = m => Object.assign({ ok: true, message: m || "" }, JSON.parse(JSON.stringify(EQ)));
+  const etat = m => Object.assign({ ok: true, masque: true, message: m || "" }, JSON.parse(JSON.stringify(EQ)));
   if (c.action === "equipe_liste") return etat();
   if (c.action === "equipe_enregistrer") { (c.changements || []).forEach(x => { const q = EQ.personnes.find(y => y.id === x.id); if (!q) return; if (x.agenda) q.agenda = x.agenda; if (x.salles) q.salles = x.salles; Object.keys(x.outils || {}).forEach(o => { q.outils[o] = { on: x.outils[o] }; }); }); return etat((c.changements || []).length + " personne(s) mise(s) à jour (démo)."); }
   if (c.action === "equipe_ajouter") { const id = Math.max(...EQ.personnes.map(x => x.id)) + 1; EQ.personnes.push({ id, nom: c.nom, actif: "oui", role: c.referent ? "referent" : "", agenda: c.agenda || "non", salles: c.salles || "non", email: c.email || "", outils: { alertes: { on: !!(c.outils || {}).alertes }, signalements: { on: !!(c.outils || {}).signalements }, mails: { on: !c.referent && !!(c.outils || {}).mails, interdit: !!c.referent }, equipe: { on: !c.referent && !!(c.outils || {}).equipe, interdit: !!c.referent } } }); return Object.assign(etat(c.nom + " est ajouté (démo)."), { nouveau: { id, nom: c.nom, code: "DEMO-NEW1" } }); }
   if (!p) return { ok: false, message: "La liste a changé." };
   if (c.action === "equipe_points") { p.points = c.points || []; return etat(p.points.length ? p.nom + " suit " + p.points.length + " points." : p.nom + " ne suit plus aucun point."); }
-  if (c.action === "equipe_acces") return { ok: true, code: "DEMO-" + p.id + "XYZ" };
+  if (c.action === "equipe_acces") return { ok: true, code: "", masque: true, message: "Son code n’est plus gardé : touchez « Nouveau code », puis envoyez-lui le nouvel accès." };
   if (c.action === "equipe_mail") return { ok: true, id: p.id, nom: p.nom, message: "Mail envoyé à " + c.a + " (démo : rien n'est parti)." };
   if (c.action === "equipe_nouveau_code") return { ok: true, code: "DEMO-" + p.id + "NEW", message: "Nouveau code créé (démo)." };
   if (c.action === "equipe_role") { p.role = c.admin ? "admin" : ""; return etat(p.nom + (c.admin ? " est administrateur terrain." : " n'est plus administrateur terrain.")); }
